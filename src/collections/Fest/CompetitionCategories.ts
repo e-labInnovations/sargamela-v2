@@ -20,6 +20,8 @@ export const CompetitionCategories: CollectionConfig<'competitionCategories'> = 
     name: true,
     slug: true,
   },
+  // Slugs are unique per event (tenant); backs the `tenantScopedSlugField` validator.
+  indexes: [{ fields: ['tenant', 'slug'], unique: true }],
   timestamps: true,
   fields: [
     {

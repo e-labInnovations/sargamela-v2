@@ -32,6 +32,9 @@ export const Pages: CollectionConfig<'pages'> = {
   // This config controls what's populated by default when a page is referenced
   // https://payloadcms.com/docs/queries/select#defaultpopulate-collection-config-property
   // Type safe if the collection slug generic is passed to `CollectionConfig` - `CollectionConfig<'pages'>
+  // Slugs are unique per event (tenant); backs the `tenantScopedSlugField` validator.
+  // Payload gives the `_pages_v` versions table a plain (non-unique) copy of this index.
+  indexes: [{ fields: ['tenant', 'slug'], unique: true }],
   defaultPopulate: {
     title: true,
     slug: true,
