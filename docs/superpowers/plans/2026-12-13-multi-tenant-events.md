@@ -6,13 +6,13 @@
 
 **Architecture:** `@payloadcms/plugin-multi-tenant` with an `events` tenant collection scopes participants, categories, items, pages and two new one-per-event collections (`eventSettings`, `eventSeo`) that replace the `settings`/`seo` globals. Every server read goes through one resolver, `getCurrentEvent`, and filters by event explicitly (Local API bypasses the plugin's access filtering). Schema changes move from dev push to real Payload migrations that run on server start.
 
-**Tech Stack:** Payload 3.69.0, `@payloadcms/db-postgres`, Next.js 15.4, TypeScript, vitest (int), Playwright (e2e), pnpm 10.
+**Tech Stack:** Payload 3.96.0, `@payloadcms/db-postgres`, Next.js 16.5, React 19.3, Node 24.24, TypeScript, vitest (int), Playwright (e2e), pnpm 10.
 
 **Spec:** `docs/superpowers/specs/2026-12-13-multi-tenant-events-design.md`
 
 ## Global Constraints
 
-- Plugin package `@payloadcms/plugin-multi-tenant` pinned to the same exact version as every other `@payloadcms/*` package (`3.69.0` until Task U1, then `3.96.0`).
+- Plugin package `@payloadcms/plugin-multi-tenant` pinned to `3.96.0` (same exact version as every other `@payloadcms/*` package).
 - Tenant collection slug `events`; tenant field name = plugin default `tenant` (stored as `tenant_id`).
 - Tenant-scoped: `participants`, `competitionCategories`, `competitionItems`, `pages`, `eventSettings` (`isGlobal: true`), `eventSeo` (`isGlobal: true`). Shared: `users`, `media`, forms, redirects.
 - All admins can access all events (`userHasAccessToAllTenants: () => true` for any logged-in user).
@@ -231,7 +231,7 @@ Owner decisions (2026-12-13): upgrade all packages to latest after Task 4; use t
 
 **Interfaces:**
 - Consumes: `getCurrentEvent`, `getCachedEventSettings`, `getCachedEventSeo`.
-- Produces: server components get the event via `getCurrentEvent({ payload, headers: await headers() })`; `null` renders `no-event.tsx` with HTTP 404. Admin client components read the selected event from the plugin's client hook (`useTenantSelection` from `@payloadcms/plugin-multi-tenant/client`; confirm the export name in 3.69) and fetch `/api/eventSettings?where[tenant][equals]=<id>&limit=1`.
+- Produces: server components get the event via `getCurrentEvent({ payload, headers: await headers() })`; `null` renders `no-event.tsx` with HTTP 404. Admin client components read the selected event from the plugin's client hook (`useTenantSelection` from `@payloadcms/plugin-multi-tenant/client`; confirm the export name in 3.96) and fetch `/api/eventSettings?where[tenant][equals]=<id>&limit=1`.
 
 - [ ] **Step 1: Failing e2e** `home shows active event name`: seed (via a test-only Local API script run in `beforeAll`) events A (active, festName `Alpha Fest`) and B (`Beta Fest`); `page.goto('/')` shows `Alpha Fest`, not `Beta Fest`. Then set B active and reload: shows `Beta Fest`.
 - [ ] **Step 2:** Run `npx pnpm@10 test:e2e`, expect FAIL. **Step 3:** Replace every `findGlobal` / unscoped `find` in the listed files (`grep -rn "findGlobal\|getCachedGlobal\|globals/settings" src` must return nothing outside legacy globals). `[slug]` page and sitemap filter pages by `tenant`. Cache keys include the event id.
