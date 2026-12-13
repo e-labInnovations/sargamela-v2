@@ -2,6 +2,8 @@ import type { CollectionAfterChangeHook } from 'payload'
 
 import { revalidateTag } from 'next/cache'
 
+import { isOutsideNextRequest } from '@/collections/Events/hooks/revalidateEvents'
+
 type TenantValue = string | { id: string } | null | undefined
 
 /**
@@ -20,7 +22,9 @@ export const revalidateEventTag =
     try {
       revalidateTag(`event_${eventId}_${kind}`, { expire: 0 })
     } catch (error) {
-      payload.logger.debug(`Skipped revalidating event_${eventId}_${kind}: ${String(error)}`)
+      const message = `event_${eventId}_${kind}: ${String(error)}`
+      if (isOutsideNextRequest(error)) payload.logger.debug(`Skipped revalidating ${message}`)
+      else payload.logger.warn(`Failed to revalidate ${message}`)
     }
     return doc
   }

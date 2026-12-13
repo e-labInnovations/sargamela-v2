@@ -8,7 +8,7 @@ import { EVENTS_CACHE_TAG } from '@/utilities/events/getEventsCache'
 export const POST_COMMIT_REVALIDATE_DELAY_MS = 2000
 
 /** Next throws these when called outside a request (scripts, int tests); expected, not an error. */
-const isOutsideNextRequest = (error: unknown): boolean =>
+export const isOutsideNextRequest = (error: unknown): boolean =>
   error instanceof Error &&
   /outside a request scope|static generation store|workStore|incrementalCache/i.test(error.message)
 

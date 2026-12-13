@@ -183,7 +183,7 @@ Although Next.js includes a robust set of caching strategies out of the box, Pay
 
 ## Development
 
-To spin up this example locally, follow the [Quick Start](#quick-start). Then [Seed](#seed) the database with a few pages, posts, and projects.
+To spin up this example locally, follow the [Quick Start](#quick-start). To get started with data, clone an existing event (see [Events](#events)); for go-live, follow `docs/deploy.md`.
 
 ### Working with Postgres
 
@@ -227,17 +227,9 @@ Alternatively, you can use [Docker](https://www.docker.com) to spin up this temp
 
 That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
 
-### Seed
+### Events
 
-To seed the database with a few pages, posts, and projects you can click the 'seed database' link from the admin panel.
-
-The seed script will also create a demo user for demonstration purposes only:
-
-- Demo Author
-  - Email: `demo-author@payloadcms.com`
-  - Password: `password`
-
-> NOTICE: seeding the database is destructive because it drops your current database to populate a fresh one from the seed template. Only run this command if you are starting a new project or can afford to lose your current data.
+Each yearly fest is an event (tenant). To start a new year, open an event in the admin panel and use the clone action; it copies settings, SEO, categories, participants, items and pages into a new inactive event. There is no seed script. Go-live (new database, `initial` migration, one-time legacy import) is described in `docs/deploy.md`.
 
 ## Production
 

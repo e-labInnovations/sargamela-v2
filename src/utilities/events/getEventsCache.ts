@@ -47,6 +47,7 @@ export const getActiveEvent = (payload: Payload): Promise<Event | null> =>
     const { docs } = await payload.find({
       collection: 'events',
       where: { isActive: { equals: true } },
+      sort: '-updatedAt',
       limit: 1,
       depth: 0,
       pagination: false,

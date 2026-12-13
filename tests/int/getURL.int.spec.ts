@@ -59,6 +59,27 @@ describe('getRequestURL', () => {
     expect(await getRequestURL(new Headers(), payload)).toBe('https://sargamela.elabins.com')
   })
 
+  it('falls back to the event siteUrl before the server URL for unknown hosts', async () => {
+    process.env.NEXT_PUBLIC_SERVER_URL = 'http://localhost:3000'
+    const unknown = new Headers({ host: 'evil.example.net' })
+    expect(
+      await getRequestURL(unknown, payload, { fallbackURL: 'https://sargamela.elabins.com/path' }),
+    ).toBe('https://sargamela.elabins.com')
+    // invalid or non-http(s) values are ignored
+    expect(await getRequestURL(unknown, payload, { fallbackURL: 'javascript:alert(1)' })).toBe(
+      'http://localhost:3000',
+    )
+    expect(await getRequestURL(unknown, payload, { fallbackURL: 'not a url' })).toBe(
+      'http://localhost:3000',
+    )
+    // a trusted host still wins over the fallback
+    expect(
+      await getRequestURL(new Headers({ host: knownHost }), payload, {
+        fallbackURL: 'https://sargamela.elabins.com',
+      }),
+    ).toBe(`https://${knownHost}`)
+  })
+
   it('accepts the server URL host without an event domain', async () => {
     process.env.NEXT_PUBLIC_SERVER_URL = 'https://sargamela.elabins.com'
     expect(

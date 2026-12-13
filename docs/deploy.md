@@ -135,16 +135,17 @@ Tell admins to stop editing and to log out of the admin.
 ```bash
 export PGHOST=127.0.0.1 PGUSER=<db_user> PGPASSWORD='<db_password>'
 OLD_DB=<old database name>
-pg_dump -Fc -d "$OLD_DB" -f ~/sargamela-$(date +%F).dump
+DUMP=~/sargamela-$(date +%F).dump    # set once; every later step uses $DUMP
+pg_dump -Fc -d "$OLD_DB" -f "$DUMP"
 ```
 
 Check that the dump is real. The file must not be empty, and the listing must show table data
 (about 60 tables, including `participants`, `settings` and `users`):
 
 ```bash
-ls -lh ~/sargamela-$(date +%F).dump
-pg_restore -l ~/sargamela-$(date +%F).dump | grep -c "TABLE DATA"
-pg_restore -l ~/sargamela-$(date +%F).dump | grep "TABLE DATA public \(participants\|settings\|users\) "
+ls -lh "$DUMP"
+pg_restore -l "$DUMP" | grep -c "TABLE DATA"
+pg_restore -l "$DUMP" | grep "TABLE DATA public \(participants\|settings\|users\) "
 ```
 
 ### Step 3: restore the dump as the legacy database
@@ -155,7 +156,7 @@ databases). Then:
 
 ```bash
 LEGACY_DB=sargamela_legacy
-pg_restore --no-owner --no-acl -d "$LEGACY_DB" ~/sargamela-$(date +%F).dump
+pg_restore --no-owner --no-acl --no-comments -d "$LEGACY_DB" "$DUMP"
 echo $?    # must be 0
 psql -d "$LEGACY_DB" -Atc "SELECT count(*) FROM participants"   # same number as on the site
 ```
@@ -190,6 +191,13 @@ NEW_URL="postgresql://<db_user>:<db_password>@127.0.0.1:5432/$NEW_DB"
 
 ### Step 6: build the schema in the new database
 
+First make sure both URLs are set in this shell (steps 3 and 4); the commands below stop with
+an error if one is missing:
+
+```bash
+: "${NEW_URL:?}" "${LEGACY_URL:?}"
+```
+
 ```bash
 DATABASE_URL="$NEW_URL" NODE_ENV=production npx pnpm@10 payload migrate
 ```
@@ -197,6 +205,9 @@ DATABASE_URL="$NEW_URL" NODE_ENV=production npx pnpm@10 payload migrate
 The output must show `Migrating: 20261213_214730_initial` and `Migrated:  20261213_214730_initial`.
 Check: `psql -d "$NEW_DB" -Atc "SELECT name FROM payload_migrations"` prints exactly one line,
 `20261213_214730_initial`.
+
+If `payload migrate` asks about dev mode or a `dev` migration, answer **No**: you are on the
+wrong database. Stop and check `NEW_URL`.
 
 ### Step 7: import
 
@@ -243,6 +254,13 @@ DATABASE_URL=postgresql://<db_user>:<db_password>@127.0.0.1:5432/sargamela_new
 
 ### Step 10: build and start
 
+`NEXT_PUBLIC_SERVER_URL` is baked into the build, so check it first. It must print the
+public URL:
+
+```bash
+grep NEXT_PUBLIC_SERVER_URL .env    # must print https://sargamela.elabins.com
+```
+
 ```bash
 npx pnpm@10 build
 ```
@@ -259,7 +277,15 @@ done
 curl -s https://sargamela.elabins.com/api/fest/scoreboard | grep -o '"name":"[^"]*"\|"score":[0-9]*'
 ```
 
-All four must say `200`, and the scores must be the ones verify printed. Then log in to the
+Check that the canonical/OG URL is the public one, not `localhost`:
+
+```bash
+curl -s https://sargamela.elabins.com/ | grep -o 'og:url" content="[^"]*'
+```
+
+It must print `og:url" content="https://sargamela.elabins.com`.
+
+The four requests above must say `200`, and the scores must be the ones verify printed. Then log in to the
 admin with your usual email and password, open **Events** (one event, active) and **Event
 Settings** (same fest name, points and grades as before), and open the home page and the live
 screen in a browser. Then end the freeze.

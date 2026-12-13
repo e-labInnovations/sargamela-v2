@@ -49,6 +49,25 @@ describe('events (tenants)', () => {
     expect(bAfter.isActive).toBe(true)
   })
 
+  it('a bulk update activating several events leaves exactly one active', async () => {
+    const a = await createTestEvent(payload, { slug: uniqueSlug('bulk-a') })
+    const b = await createTestEvent(payload, { slug: uniqueSlug('bulk-b') })
+    createdEventIds.push(a.id, b.id)
+
+    await payload.update({
+      collection: 'events',
+      where: { id: { in: [a.id, b.id] } },
+      data: { isActive: true },
+    })
+
+    const { docs } = await payload.find({
+      collection: 'events',
+      where: { id: { in: [a.id, b.id] }, isActive: { equals: true } },
+      pagination: false,
+    })
+    expect(docs).toHaveLength(1)
+  })
+
   it('eventSettings is one per event', async () => {
     const event = await createTestEvent(payload, { slug: uniqueSlug('settings') })
     createdEventIds.push(event.id)

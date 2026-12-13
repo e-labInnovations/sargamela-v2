@@ -9,6 +9,9 @@ type Doc = Record<string, unknown>
 /** Never copied: identity, timestamps, and the tenant (set to the new event). */
 const DROPPED_ROOT_KEYS = ['id', 'createdAt', 'updatedAt', 'tenant', 'deletedAt']
 
+/** Cloned pages are drafts: no status, version history or publish date carries over. */
+const PAGE_OMIT = ['_status', 'version', 'publishedAt']
+
 const isPlainObject = (value: unknown): value is Doc =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -85,7 +88,7 @@ export const cloneEvent = async ({
   slug: string
 }): Promise<Event> => {
   const { payload } = req
-  const context = { disableRevalidate: true, skipEnsureSingleActive: true }
+  const context = { disableRevalidate: true }
 
   // Throws a 404 if the source event does not exist.
   await payload.findByID({ collection: 'events', id: sourceEventId, depth: 0, req })
@@ -163,14 +166,14 @@ export const cloneEvent = async ({
   const pageMap: IdMap = new Map()
   const pageDocs = await findAll('pages', true)
   for (const doc of pageDocs) {
-    const data = copyData(doc, tenant, { competitionItems: items }, ['_status', 'version'])
+    const data = copyData(doc, tenant, { competitionItems: items }, PAGE_OMIT)
     data._status = 'draft'
     pageMap.set(String(doc.id), await create('pages', data, true))
   }
   for (const doc of pageDocs) {
     const maps: RelationMaps = { competitionItems: items, pages: pageMap }
-    const first = copyData(doc, tenant, { competitionItems: items }, ['_status', 'version'])
-    const final = copyData(doc, tenant, maps, ['_status', 'version'])
+    const first = copyData(doc, tenant, { competitionItems: items }, PAGE_OMIT)
+    const final = copyData(doc, tenant, maps, PAGE_OMIT)
     if (JSON.stringify(first) === JSON.stringify(final)) continue
     final._status = 'draft'
     await payload.update({

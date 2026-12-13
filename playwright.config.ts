@@ -14,7 +14,7 @@ assertTestDatabase(process.env.DATABASE_URL)
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
-const port = process.env.E2E_PORT ?? '3000'
+const port = process.env.E2E_PORT ?? '3100'
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -42,7 +42,7 @@ export default defineConfig({
   ],
   webServer: {
     command: `pnpm dev --port ${port}`,
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     // `/` answers 404 while no event is active, which Playwright would treat as not ready.
     url: `http://localhost:${port}/admin/login`,
   },

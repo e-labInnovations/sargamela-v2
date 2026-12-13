@@ -1049,7 +1049,7 @@ export interface EventSeo {
    */
   siteKeywords?: string | null;
   /**
-   * The full URL of your site (e.g., https://sargamela.com)
+   * The full URL of your site (e.g., https://sargamela.com). Used as the fallback site URL for canonical/OG links when the request host is not recognised.
    */
   siteUrl: string;
   /**

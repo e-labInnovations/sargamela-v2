@@ -45,6 +45,8 @@ export interface DetailedResponse {
   participants: ApiParticipantWithScore[]
   pointsSystem: PointsSystem
   detailedScoreboardData: PivotTableData[]
+  /** Set when an admin is viewing this event through the preview cookie. */
+  preview?: { eventName: string } | null
 }
 
 /**

@@ -20,6 +20,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query'
 import { PivotTableData } from '@/types/common'
 import { NoEventError } from '@/utilities/events/fetchFestJson'
+import { PreviewBar } from '@/components/PreviewBar'
 import NoEvent from '@/app/(frontend)/no-event'
 
 // Configure durations for each slide in milliseconds
@@ -42,7 +43,7 @@ const LivePageContent: React.FC = () => {
   const generalRefetchInterval = 60 * 1000 // 60 seconds
 
   // Same query the hooks below share; used to detect "no current event" (API 404)
-  const { error: festError } = useFullFestData()
+  const { data: festData, error: festError } = useFullFestData()
 
   // Fetch all categories data using TanStack Query
   const categoriesData = useAllCategoriesData()
@@ -174,6 +175,7 @@ const LivePageContent: React.FC = () => {
 
   return (
     <Layout scrollNews={scrollNews}>
+      {festData?.preview && <PreviewBar eventName={festData.preview.eventName} />}
       <AnimatePresence mode="wait">
         <motion.div
           key={viewIndex}

@@ -4,7 +4,7 @@ import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
 
 import { cloneEventHandler } from './endpoints/clone'
-import { ensureSingleActive } from './hooks/ensureSingleActive'
+import { ensureSingleActive, ensureSingleActiveAfterOperation } from './hooks/ensureSingleActive'
 import { normalizeDomains } from './hooks/normalizeDomains'
 import { preventDeleteWithData } from './hooks/preventDeleteWithData'
 import { revalidateEventsAfterChange, revalidateEventsAfterDelete } from './hooks/revalidateEvents'
@@ -31,6 +31,7 @@ export const Events: CollectionConfig<'events'> = {
   hooks: {
     beforeValidate: [normalizeDomains],
     afterChange: [ensureSingleActive, revalidateEventsAfterChange],
+    afterOperation: [ensureSingleActiveAfterOperation],
     afterDelete: [revalidateEventsAfterDelete],
     beforeDelete: [preventDeleteWithData],
   },

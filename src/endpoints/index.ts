@@ -1,9 +1,9 @@
-import { Event, Participant } from '@/payload-types'
+import type { Event, Participant } from '@/payload-types'
 import type { Endpoint, Payload, PayloadHandler, PayloadRequest } from 'payload'
 
 import type { EventSetting } from '@/payload-types'
 
-import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { resolveCurrentEvent } from '@/utilities/events/getCurrentEvent'
 import { EventSettingsMissingError, getEventSettings } from '@/utilities/events/getEventSettings'
 
 type EventId = Event['id']
@@ -409,10 +409,20 @@ export const getFullData = async (payload: Payload, eventId: EventId, req?: Payl
 const withCurrentEvent =
   (load: (req: PayloadRequest, eventId: EventId) => Promise<unknown>): PayloadHandler =>
   async (req) => {
-    const event = await getCurrentEvent({ payload: req.payload, headers: req.headers })
+    const { event, source } = await resolveCurrentEvent({
+      payload: req.payload,
+      headers: req.headers,
+    })
     if (!event) return Response.json({ error: 'no-event' }, { status: 404 })
     try {
-      return Response.json(await load(req, event.id))
+      const data = await load(req, event.id)
+      // Object responses carry `preview` so clients can show a "previewing" bar; array
+      // responses are returned as-is.
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        const preview = source === 'preview' ? { eventName: event.name } : null
+        return Response.json({ ...data, preview })
+      }
+      return Response.json(data)
     } catch (error) {
       if (error instanceof EventSettingsMissingError) {
         return Response.json({ error: 'no-event-settings' }, { status: 404 })

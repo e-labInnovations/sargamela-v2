@@ -246,6 +246,12 @@ describe('clone event', () => {
     expect(await counts()).toEqual(before)
   })
 
+  it('endpoint answers 404 for a non-uuid id', async () => {
+    const res = await callEndpoint('not-a-uuid', { name: 'x', slug: 'x-2' })
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'not-found' })
+  })
+
   it('endpoint rejects missing or malformed fields', async () => {
     const source = await seedSource('clone-400')
     const before = await counts()

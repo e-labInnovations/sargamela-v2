@@ -41,7 +41,8 @@ export const seoFields: Field[] = [
             type: 'text',
             required: true,
             admin: {
-              description: 'The full URL of your site (e.g., https://sargamela.com)',
+              description:
+                'The full URL of your site (e.g., https://sargamela.com). Used as the fallback site URL for canonical/OG links when the request host is not recognised.',
               placeholder: 'https://example.com',
             },
           },

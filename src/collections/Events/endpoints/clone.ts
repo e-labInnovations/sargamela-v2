@@ -4,6 +4,7 @@ import { commitTransaction, initTransaction, killTransaction } from 'payload'
 import { cloneEvent } from '../cloneEvent'
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /** `POST /api/events/:id/clone` with `{ name, slug }`. Runs the whole clone in one transaction. */
 export const cloneEventHandler: PayloadHandler = async (req) => {
@@ -12,6 +13,10 @@ export const cloneEventHandler: PayloadHandler = async (req) => {
   const sourceEventId = req.routeParams?.id
   if (typeof sourceEventId !== 'string' || sourceEventId === '') {
     return Response.json({ error: 'invalid-event' }, { status: 400 })
+  }
+  // ids are uuids; anything else cannot exist (and would make Postgres reject the query)
+  if (!UUID_PATTERN.test(sourceEventId)) {
+    return Response.json({ error: 'not-found' }, { status: 404 })
   }
 
   let body: unknown

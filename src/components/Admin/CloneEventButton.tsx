@@ -1,7 +1,6 @@
 'use client'
 
 import { Button, toast, useDocumentInfo } from '@payloadcms/ui'
-import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
 
 const slugify = (value: string): string =>
@@ -20,7 +19,6 @@ const ERROR_MESSAGES: Record<string, string> = {
 /** Admin button on the event edit view: copies the event (without results) into a new one. */
 export const CloneEventButton: React.FC = () => {
   const { id, data } = useDocumentInfo()
-  const router = useRouter()
   const [busy, setBusy] = useState(false)
 
   if (!id) return null
@@ -45,7 +43,8 @@ export const CloneEventButton: React.FC = () => {
         return
       }
       toast.success(`Created "${name}"`)
-      router.push(`/admin/collections/events/${body.id}`)
+      // Full reload so the tenant picker lists the new event.
+      window.location.assign(`/admin/collections/events/${body.id}`)
     } catch {
       toast.error('Cloning failed.')
     } finally {

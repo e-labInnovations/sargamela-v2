@@ -18,7 +18,8 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
 import type { EventSeo, Media as MediaType } from '@/payload-types'
-import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { resolveCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { PreviewBar } from '@/components/PreviewBar'
 import { EventSeoMissingError, getCachedEventSeo } from '@/utilities/events/getEventSettings'
 
 // Configure Google Fonts
@@ -52,21 +53,26 @@ const notoSansMalayalam = Noto_Sans_Malayalam({
  * SEO document of the current event, or null when there is no current event / the event has
  * no SEO document (the page then renders the no-event message). Deduped per request.
  */
-const getSEOData = cache(async (): Promise<EventSeo | null> => {
-  const payload = await getPayload({ config: configPromise })
-  const event = await getCurrentEvent({ payload, headers: await headers() })
-  if (!event) return null
-  try {
-    return await getCachedEventSeo(event.id, 1)()
-  } catch (error) {
-    if (error instanceof EventSeoMissingError) return null
-    throw error
-  }
-})
+const getRequestEventSeo = cache(
+  async (): Promise<{ seo: EventSeo | null; previewEventName: string | null }> => {
+    const payload = await getPayload({ config: configPromise })
+    const { event, source } = await resolveCurrentEvent({ payload, headers: await headers() })
+    if (!event) return { seo: null, previewEventName: null }
+    const previewEventName = source === 'preview' ? event.name : null
+    try {
+      return { seo: await getCachedEventSeo(event.id, 1)(), previewEventName }
+    } catch (error) {
+      if (error instanceof EventSeoMissingError) return { seo: null, previewEventName }
+      throw error
+    }
+  },
+)
+
+const getSEOData = async (): Promise<EventSeo | null> => (await getRequestEventSeo()).seo
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { isEnabled } = await draftMode()
-  const seo = await getSEOData()
+  const { seo, previewEventName } = await getRequestEventSeo()
 
   return (
     <html
@@ -126,6 +132,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               preview: isEnabled,
             }}
           />
+          {previewEventName && <PreviewBar eventName={previewEventName} />}
           {children}
         </Providers>
       </body>
@@ -135,7 +142,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSEOData()
-  const baseUrl = await getRequestURL(await headers())
+  const baseUrl = await getRequestURL(await headers(), undefined, { fallbackURL: seo?.siteUrl })
 
   if (!seo) {
     return {

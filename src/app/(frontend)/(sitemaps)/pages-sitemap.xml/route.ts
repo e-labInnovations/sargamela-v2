@@ -5,6 +5,7 @@ import { unstable_cache } from 'next/cache'
 
 import type { Event } from '@/payload-types'
 import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { getEventFallbackURL } from '@/utilities/events/getEventSettings'
 import { getRequestURL } from '@/utilities/getRequestURL'
 
 /** Sitemap of one event's published pages on one host; the cache is keyed per event and host. */
@@ -68,7 +69,9 @@ export async function GET(request: Request) {
   // No current event: an empty sitemap rather than another event's pages.
   if (!event) return getServerSideSitemap([])
 
-  const sitemap = await getPagesSitemap(event.id, await getRequestURL(request.headers, payload))()
+  const sitemap = await getPagesSitemap(event.id, await getRequestURL(request.headers, payload, {
+      fallbackURL: await getEventFallbackURL(event.id),
+    }))()
 
   return getServerSideSitemap(sitemap)
 }

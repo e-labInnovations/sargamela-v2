@@ -16,7 +16,11 @@ import { LivePreviewListener } from '@/components/LivePreviewListener'
 import HomePage from '../../../components/FestSite/Home'
 import type { Event } from '@/payload-types'
 import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
-import { EventSeoMissingError, getCachedEventSeo } from '@/utilities/events/getEventSettings'
+import {
+  EventSeoMissingError,
+  getCachedEventSeo,
+  getEventFallbackURL,
+} from '@/utilities/events/getEventSettings'
 
 export async function generateStaticParams() {
   const payload = await getPayload({ config: configPromise })
@@ -113,7 +117,10 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
     }
   }
 
-  return generateMeta({ doc: page, baseUrl: await getRequestURL(await headers()) })
+  return generateMeta({ doc: page, baseUrl: await getRequestURL(await headers(), undefined, {
+      fallbackURL: await getEventFallbackURL(event.id),
+    }),
+  })
 }
 
 /** The event the current request shows (preview cookie, host or active event). */

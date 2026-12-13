@@ -5,7 +5,7 @@ import config from '@/payload.config'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { getCurrentEvent, resolveCurrentEvent } from '@/utilities/events/getCurrentEvent'
 import { matchEventByHost, normalizeHost } from '@/utilities/events/matchEventByHost'
 
 import { createTestEvent, deleteTestEvent, uniqueSlug } from './helpers/events'
@@ -96,6 +96,17 @@ describe('getCurrentEvent', () => {
         headers: new Headers({ host: 'x.example.test', cookie, authorization: `JWT ${token}` }),
       })
       expect(admin?.id).toBe(b.id)
+
+      const resolvedAdmin = await resolveCurrentEvent({
+        payload,
+        headers: new Headers({ host: 'x.example.test', cookie, authorization: `JWT ${token}` }),
+      })
+      expect(resolvedAdmin.source).toBe('preview')
+      const resolvedAnon = await resolveCurrentEvent({
+        payload,
+        headers: new Headers({ host: 'x.example.test', cookie }),
+      })
+      expect(resolvedAnon.source).toBe('active')
 
       const unknown = await getCurrentEvent({
         payload,

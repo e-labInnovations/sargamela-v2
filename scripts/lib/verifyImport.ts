@@ -356,7 +356,10 @@ export const verifyLegacyImport = async ({
     }
   }
 
-  // 5. Settings as the app reads them
+  // 5. Settings as the app reads them. An empty legacy settings/participants table means the
+  // wrong source database (or an incomplete dump): fail instead of skipping the comparisons.
+  check(Boolean(legacyRows.get('settings')?.length), 'legacy settings has 0 rows')
+  check(Boolean(legacyRows.get('participants')?.length), 'legacy participants has 0 rows')
   const legacySettings = await readLegacySettings(source)
   if (legacyRows.get('settings')?.length) {
     const settings = await getEventSettings(payload, eventId)

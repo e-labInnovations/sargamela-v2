@@ -6,6 +6,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getForwardedProto } from '@/utilities/events/forwardedHeaders'
 import { EVENT_PREVIEW_COOKIE } from '@/utilities/events/getCurrentEvent'
 
+const EVENT_PREVIEW_MAX_AGE_SECONDS = 60 * 60 * 2
+
 /** Admin-only: pick which event the public site renders for this browser (`?clear=1` resets). */
 export async function GET(req: NextRequest): Promise<Response> {
   const payload = await getPayload({ config: configPromise })
@@ -38,6 +40,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     sameSite: 'lax',
     path: '/',
     secure,
+    maxAge: EVENT_PREVIEW_MAX_AGE_SECONDS,
   })
   return response
 }

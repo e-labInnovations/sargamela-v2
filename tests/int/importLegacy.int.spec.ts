@@ -275,6 +275,35 @@ describe('legacy import', () => {
     expect(report.failures.join('\n')).toMatch(/scoreboard/)
   })
 
+  it('verify fails when the legacy settings and participants tables are empty', async () => {
+    const emptyDb = 'sargamela_scratch_legacy_empty'
+    await adminPool.query(`DROP DATABASE IF EXISTS ${emptyDb} WITH (FORCE)`)
+    await adminPool.query(`CREATE DATABASE ${emptyDb}`)
+    const emptyLegacy = new pg.Pool({
+      connectionString: withDatabase(String(process.env.DATABASE_URL), emptyDb),
+    })
+    try {
+      const schema = fs.readFileSync(path.resolve(dirname, 'fixtures/legacy-schema.sql'), 'utf8')
+      const client = await emptyLegacy.connect()
+      try {
+        await client.query(schema)
+      } finally {
+        client.release(true)
+      }
+      const report = await verifyLegacyImport({
+        source: emptyLegacy,
+        target: payload.db.pool,
+        payload,
+        log: () => {},
+      })
+      expect(report.failures).toContain('legacy settings has 0 rows')
+      expect(report.failures).toContain('legacy participants has 0 rows')
+    } finally {
+      await emptyLegacy.end()
+      await adminPool.query(`DROP DATABASE IF EXISTS ${emptyDb} WITH (FORCE)`)
+    }
+  })
+
   it('refuses a non-empty target and changes nothing', async () => {
     const before = (await payload.count({ collection: 'participants' })).totalDocs
     await expect(

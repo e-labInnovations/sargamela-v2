@@ -63,7 +63,7 @@ export const getCachedEventSettings = (eventId: EventId, depth = 0) =>
   unstable_cache(
     async () => getEventSettings(await getPayload({ config: configPromise }), eventId, depth),
     ['eventSettings', String(eventId), String(depth)],
-    { tags: [`event_${eventId}_settings`] },
+    { tags: [`event_${eventId}_settings`], revalidate: 60 },
   )
 
 /** Cached reader, invalidated by the `event_<id>_seo` tag. */
@@ -71,5 +71,15 @@ export const getCachedEventSeo = (eventId: EventId, depth = 0) =>
   unstable_cache(
     async () => getEventSeo(await getPayload({ config: configPromise }), eventId, depth),
     ['eventSeo', String(eventId), String(depth)],
-    { tags: [`event_${eventId}_seo`] },
+    { tags: [`event_${eventId}_seo`], revalidate: 60 },
   )
+
+/** The event's `siteUrl` for use as a canonical/OG fallback; null when there is no SEO document. */
+export const getEventFallbackURL = async (eventId: EventId): Promise<string | null> => {
+  try {
+    return (await getCachedEventSeo(eventId, 0)()).siteUrl ?? null
+  } catch (error) {
+    if (error instanceof EventSeoMissingError) return null
+    throw error
+  }
+}
