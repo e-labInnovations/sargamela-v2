@@ -18,12 +18,23 @@ const dirname = path.dirname(filename)
 export default buildConfig({
   admin: {
     components: {
-      // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
-      // Feel free to delete this at any time. Simply remove the line below.
+      graphics: {
+        Logo: '@/components/AdminGraphics/Logo#AdminLogo',
+        Icon: '@/components/AdminGraphics/Icon#AdminIcon',
+      },
       beforeLogin: ['@/components/BeforeLogin'],
-      // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
-      // Feel free to delete this at any time. Simply remove the line below.
       beforeDashboard: ['@/components/BeforeDashboard'],
+    },
+    meta: {
+      titleSuffix: ' | Madrasa Sargamela',
+      icons: [
+        { rel: 'icon', type: 'image/x-icon', url: '/favicon.ico' },
+        { rel: 'icon', type: 'image/png', url: '/icon.png' },
+        { rel: 'apple-touch-icon', url: '/apple-touch-icon.png' },
+      ],
+      openGraph: {
+        images: [{ url: '/og-image.webp', width: 1200, height: 630 }],
+      },
     },
     importMap: {
       baseDir: path.resolve(dirname),

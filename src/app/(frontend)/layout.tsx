@@ -92,8 +92,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         )}
         {/* Apple Touch Icon */}
-        {seo.appleTouchIcon && (
+        {seo.appleTouchIcon ? (
           <link rel="apple-touch-icon" href={getMediaUrl((seo.appleTouchIcon as MediaType).url)} />
+        ) : (
+          <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         )}
         {/* Theme Color */}
         {seo.themeColor && <meta name="theme-color" content={seo.themeColor} />}
@@ -126,7 +128,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSEOData()
 
   // Get OG image URL - prefer the og-optimized size
-  let ogImage = `${getServerSideURL()}/website-template-OG.webp`
+  let ogImage = `${getServerSideURL()}/og-image.webp`
   if (seo.ogImage && typeof seo.ogImage === 'object') {
     const ogImageObj = seo.ogImage as MediaType
     // Use the og-optimized size if available, otherwise use the original

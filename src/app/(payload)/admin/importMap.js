@@ -33,6 +33,8 @@ import { Preview as Preview_cdf7e044479f899a31f804427d568b36 } from '@payloadcms
 import { ExportSaveButton as ExportSaveButton_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { FolderTypeField as FolderTypeField_3817bf644402e67bfe6577f60ef982de } from '@payloadcms/ui'
 import { PointsSystemField as PointsSystemField_f859e1d54116cc8132ee6b61282c4169 } from '../../../fields/PointsSystemField/PointsSystemField'
+import { AdminIcon as AdminIcon_730b936cb44e7ca811301604904ddf96 } from '@/components/AdminGraphics/Icon'
+import { AdminLogo as AdminLogo_f804a2f22915f9d0cc2e74cde7c6072f } from '@/components/AdminGraphics/Logo'
 import { default as default_1a7510af427896d367a49dbf838d2de6 } from '@/components/BeforeDashboard'
 import { default as default_8a7ab0eb7ab5c511aba12e68480bfe5e } from '@/components/BeforeLogin'
 import { ImportExportProvider as ImportExportProvider_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
@@ -74,6 +76,8 @@ export const importMap = {
   "@payloadcms/plugin-import-export/rsc#ExportSaveButton": ExportSaveButton_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/ui#FolderTypeField": FolderTypeField_3817bf644402e67bfe6577f60ef982de,
   "/fields/PointsSystemField/PointsSystemField#PointsSystemField": PointsSystemField_f859e1d54116cc8132ee6b61282c4169,
+  "@/components/AdminGraphics/Icon#AdminIcon": AdminIcon_730b936cb44e7ca811301604904ddf96,
+  "@/components/AdminGraphics/Logo#AdminLogo": AdminLogo_f804a2f22915f9d0cc2e74cde7c6072f,
   "@/components/BeforeDashboard#default": default_1a7510af427896d367a49dbf838d2de6,
   "@/components/BeforeLogin#default": default_8a7ab0eb7ab5c511aba12e68480bfe5e,
   "@payloadcms/plugin-import-export/rsc#ImportExportProvider": ImportExportProvider_cdf7e044479f899a31f804427d568b36,

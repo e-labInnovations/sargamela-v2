@@ -2,10 +2,10 @@ import React from 'react'
 
 const BeforeLogin: React.FC = () => {
   return (
-    <div>
+    <div style={{ textAlign: 'center' }}>
       <p>
-        <b>Welcome to your dashboard!</b>
-        {' This is where site admins will log in to manage your website.'}
+        <b>Madrasa Sargamela admin</b>
+        {' — sign in to manage results, grades and the live screen.'}
       </p>
     </div>
   )
