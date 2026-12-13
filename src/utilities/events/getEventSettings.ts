@@ -60,7 +60,7 @@ export const getEventSeo = async (
 export const getCachedEventSettings = (eventId: EventId, depth = 0) =>
   unstable_cache(
     async () => getEventSettings(await getPayload({ config: configPromise }), eventId, depth),
-    ['eventSettings', String(eventId)],
+    ['eventSettings', String(eventId), String(depth)],
     { tags: [`event_${eventId}_settings`] },
   )
 
@@ -68,6 +68,6 @@ export const getCachedEventSettings = (eventId: EventId, depth = 0) =>
 export const getCachedEventSeo = (eventId: EventId, depth = 0) =>
   unstable_cache(
     async () => getEventSeo(await getPayload({ config: configPromise }), eventId, depth),
-    ['eventSeo', String(eventId)],
+    ['eventSeo', String(eventId), String(depth)],
     { tags: [`event_${eventId}_seo`] },
   )

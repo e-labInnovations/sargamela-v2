@@ -1,9 +1,10 @@
 import { ValidationError, type CollectionBeforeValidateHook } from 'payload'
 
 import type { Event } from '@/payload-types'
+import { normalizeHost } from '@/utilities/events/matchEventByHost'
 
 /**
- * Lowercases/trims every domain and rejects a domain that is repeated in this event or
+ * Normalizes every domain (same rules as request hosts) and rejects a domain that is repeated in this event or
  * already claimed by another event.
  */
 export const normalizeDomains: CollectionBeforeValidateHook<Event> = async ({
@@ -15,7 +16,7 @@ export const normalizeDomains: CollectionBeforeValidateHook<Event> = async ({
 
   data.domains = data.domains.map((row) => ({
     ...row,
-    domain: typeof row?.domain === 'string' ? row.domain.trim().toLowerCase() : row?.domain,
+    domain: typeof row?.domain === 'string' ? (normalizeHost(row.domain) ?? '') : row?.domain,
   }))
 
   const domains = data.domains
