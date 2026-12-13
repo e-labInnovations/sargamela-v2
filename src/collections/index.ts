@@ -4,6 +4,9 @@ import { Users } from './Users'
 import { Participants } from './Fest/Participants'
 import { CompetitionCategories } from './Fest/CompetitionCategories'
 import { CompetitionItems } from './Fest/CompetitionItems'
+import { EventSettings } from './Fest/EventSettings'
+import { EventSeo } from './EventSeo'
+import { Events } from './Events'
 
 export const collections = [
   Pages,
@@ -12,4 +15,7 @@ export const collections = [
   Participants,
   CompetitionCategories,
   CompetitionItems,
+  Events,
+  EventSettings,
+  EventSeo,
 ]

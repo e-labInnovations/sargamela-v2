@@ -73,6 +73,9 @@ export interface Config {
     participants: Participant;
     competitionCategories: CompetitionCategory;
     competitionItems: CompetitionItem;
+    events: Event;
+    eventSettings: EventSetting;
+    eventSeo: EventSeo;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -99,6 +102,9 @@ export interface Config {
     participants: ParticipantsSelect<false> | ParticipantsSelect<true>;
     competitionCategories: CompetitionCategoriesSelect<false> | CompetitionCategoriesSelect<true>;
     competitionItems: CompetitionItemsSelect<false> | CompetitionItemsSelect<true>;
+    events: EventsSelect<false> | EventsSelect<true>;
+    eventSettings: EventSettingsSelect<false> | EventSettingsSelect<true>;
+    eventSeo: EventSeoSelect<false> | EventSeoSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -162,6 +168,7 @@ export interface UserAuthOperations {
  */
 export interface Page {
   id: number;
+  tenant?: (number | null) | Event;
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'mediumImpact' | 'lowImpact';
@@ -219,6 +226,40 @@ export interface Page {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "events".
+ */
+export interface Event {
+  id: number;
+  /**
+   * Display name of the event, e.g. "Sargamela 2026-27"
+   */
+  name: string;
+  /**
+   * Unique identifier of the event, e.g. "sargamela-2026-27"
+   */
+  slug: string;
+  /**
+   * Hostnames that serve this event, e.g. "2026.sargamela.elabins.com". Each domain can belong to only one event.
+   */
+  domains?:
+    | {
+        domain: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * The active event is shown on the main domain. Activating this event deactivates all others.
+   */
+  isActive?: boolean | null;
+  /**
+   * Locked events cannot be edited.
+   */
+  locked?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -477,6 +518,7 @@ export interface ArchiveBlock {
  */
 export interface CompetitionItem {
   id: number;
+  tenant?: (number | null) | Event;
   /**
    * The title of the competition item like "ഖുർആൻ പാരായണം"
    */
@@ -536,6 +578,7 @@ export interface CompetitionItem {
  */
 export interface CompetitionCategory {
   id: number;
+  tenant?: (number | null) | Event;
   /**
    * The name of the competition category like "Kids", "Children", "Sub Juniors", "Juniors", "Seniors"
    */
@@ -563,6 +606,7 @@ export interface CompetitionCategory {
  */
 export interface Participant {
   id: number;
+  tenant?: (number | null) | Event;
   /**
    * The name of the participant like "തിരുത്തിയാട്"
    */
@@ -805,6 +849,275 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "eventSettings".
+ */
+export interface EventSetting {
+  id: number;
+  tenant?: (number | null) | Event;
+  /**
+   * The name of the fest displayed throughout the site
+   */
+  festName: string;
+  /**
+   * A brief description of the fest
+   */
+  festDescription?: string | null;
+  /**
+   * Customizable labels for participants in both languages
+   */
+  participantLabel: {
+    singular: {
+      /**
+       * Singular form in English (e.g., "Madrasa", "Zone", "District")
+       */
+      en: string;
+      /**
+       * Singular form in Malayalam (e.g., "മദ്രസ", "മണ്ഡലം", "ജില്ല")
+       */
+      ml: string;
+    };
+    plural: {
+      /**
+       * Plural form in English (e.g., "Madrasas", "Zones", "Districts")
+       */
+      en: string;
+      /**
+       * Plural form in Malayalam (e.g., "മദ്രസകൾ", "മണ്ഡലങ്ങൾ", "ജില്ലകൾ")
+       */
+      ml: string;
+    };
+  };
+  /**
+   * The date of the fest
+   */
+  festDate?: string | null;
+  /**
+   * Current status of the fest
+   */
+  festStatus: 'upcoming' | 'live' | 'completed';
+  /**
+   * The main logo for the fest
+   */
+  festLogo?: (number | null) | Media;
+  /**
+   * Organization logo (e.g., KNM Education Board)
+   */
+  organizationLogo?: (number | null) | Media;
+  /**
+   * Banner image for the fest
+   */
+  festBanner?: (number | null) | Media;
+  /**
+   * Configure the intro slide that appears at the start of live display
+   */
+  introSlide: {
+    /**
+     * Top label text (shown in red banner)
+     */
+    topLabel: string;
+    /**
+     * First line of main title
+     */
+    titleLine1: string;
+    /**
+     * Second line of main title (shown in gold)
+     */
+    titleLine2: string;
+    /**
+     * Third line of main title (usually year)
+     */
+    titleLine3: string;
+    /**
+     * Text shown at bottom with pulsing indicator
+     */
+    bottomText: string;
+  };
+  /**
+   * Urgent flash news that will be displayed prominently (leave empty to hide)
+   */
+  flashNews?: string | null;
+  /**
+   * News items that scroll at the bottom of the display
+   */
+  tickerNews?:
+    | {
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Advertisement image to display during transitions
+   */
+  adImageUrl?: (number | null) | Media;
+  pointsSystem: {
+    firstPlace: {
+      /**
+       * Points awarded for 1st place group item
+       */
+      groupItem: number;
+      /**
+       * Points awarded for 1st place individual item
+       */
+      individualItem: number;
+    };
+    secondPlace: {
+      groupItem: number;
+      /**
+       * Points awarded for 2nd place individual item
+       */
+      individualItem: number;
+    };
+    thirdPlace: {
+      /**
+       * Points awarded for 3rd place group item
+       */
+      groupItem: number;
+      /**
+       * Points awarded for 3rd place individual item
+       */
+      individualItem: number;
+    };
+  };
+  /**
+   * Grade-based scoring system (A, B, C grades). Participants who don't win positions can receive grades with points.
+   */
+  gradeSystem?:
+    | {
+        /**
+         * Key of the grade (e.g., a, b, c, a-plus, etc.), this will be used to identify the grade in the results
+         */
+        key: string;
+        /**
+         * Grade label (e.g., A, B, C, A+, etc.)
+         */
+        grade: string;
+        /**
+         * Points awarded for this grade in group items
+         */
+        groupPoints: number;
+        /**
+         * Points awarded for this grade in individual items
+         */
+        individualPoints: number;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Display points on the public scoreboard
+   */
+  showPointsOnScoreboard?: boolean | null;
+  /**
+   * Name of the organizing body
+   */
+  organizerName?: string | null;
+  /**
+   * Contact email for the event
+   */
+  contactEmail?: string | null;
+  /**
+   * Contact phone number
+   */
+  contactPhone?: string | null;
+  socialLinks?:
+    | {
+        platform: 'facebook' | 'twitter' | 'instagram' | 'youtube' | 'website';
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Downloadable program schedules (PDF, etc.)
+   */
+  programFiles?:
+    | {
+        title: string;
+        file: number | Media;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "eventSeo".
+ */
+export interface EventSeo {
+  id: number;
+  tenant?: (number | null) | Event;
+  /**
+   * The name of your site (used in title tags and meta tags)
+   */
+  siteName: string;
+  /**
+   * A brief description of your site (used in meta description tags)
+   */
+  siteDescription: string;
+  /**
+   * Comma-separated keywords for SEO (optional)
+   */
+  siteKeywords?: string | null;
+  /**
+   * The full URL of your site (e.g., https://sargamela.com)
+   */
+  siteUrl: string;
+  /**
+   * Favicon for the site (32x32 or 16x16 .ico file). This will override the default favicon.
+   */
+  favicon?: (number | null) | Media;
+  /**
+   * SVG version of favicon for modern browsers (optional)
+   */
+  faviconSvg?: (number | null) | Media;
+  /**
+   * Default Open Graph image for social media sharing (recommended: 1200x630px)
+   */
+  ogImage: number | Media;
+  /**
+   * Apple touch icon for iOS devices (recommended: 180x180px)
+   */
+  appleTouchIcon?: (number | null) | Media;
+  /**
+   * Open Graph title (leave empty to use site name). Used when sharing on Facebook, LinkedIn, etc.
+   */
+  ogTitle?: string | null;
+  /**
+   * Open Graph description (leave empty to use site description). Used when sharing on social media.
+   */
+  ogDescription?: string | null;
+  /**
+   * Twitter card type for sharing on X/Twitter
+   */
+  twitterCard?: ('summary_large_image' | 'summary') | null;
+  /**
+   * Twitter/X handle (without @)
+   */
+  twitterHandle?: string | null;
+  /**
+   * Twitter/X site handle (without @)
+   */
+  twitterSite?: string | null;
+  /**
+   * Theme color for mobile browser chrome (hex color code, e.g., #dc2626)
+   */
+  themeColor?: string | null;
+  /**
+   * Control how search engines index your site
+   */
+  robots?: ('index' | 'noindex' | 'follow' | 'nofollow')[] | null;
+  /**
+   * Google Search Console verification code
+   */
+  googleSiteVerification?: string | null;
+  /**
+   * Custom scripts or meta tags to inject in <head> (e.g., analytics, verification tags)
+   */
+  customHeadScripts?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -1019,6 +1332,18 @@ export interface PayloadLockedDocument {
         value: number | CompetitionItem;
       } | null)
     | ({
+        relationTo: 'events';
+        value: number | Event;
+      } | null)
+    | ({
+        relationTo: 'eventSettings';
+        value: number | EventSetting;
+      } | null)
+    | ({
+        relationTo: 'eventSeo';
+        value: number | EventSeo;
+      } | null)
+    | ({
         relationTo: 'redirects';
         value: number | Redirect;
       } | null)
@@ -1085,6 +1410,7 @@ export interface PayloadMigration {
  * via the `definition` "pages_select".
  */
 export interface PagesSelect<T extends boolean = true> {
+  tenant?: T;
   title?: T;
   hero?:
     | T
@@ -1335,6 +1661,7 @@ export interface UsersSelect<T extends boolean = true> {
  * via the `definition` "participants_select".
  */
 export interface ParticipantsSelect<T extends boolean = true> {
+  tenant?: T;
   name?: T;
   shortCode?: T;
   active?: T;
@@ -1346,6 +1673,7 @@ export interface ParticipantsSelect<T extends boolean = true> {
  * via the `definition` "competitionCategories_select".
  */
 export interface CompetitionCategoriesSelect<T extends boolean = true> {
+  tenant?: T;
   name?: T;
   generateSlug?: T;
   slug?: T;
@@ -1359,6 +1687,7 @@ export interface CompetitionCategoriesSelect<T extends boolean = true> {
  * via the `definition` "competitionItems_select".
  */
 export interface CompetitionItemsSelect<T extends boolean = true> {
+  tenant?: T;
   title?: T;
   category?: T;
   type?: T;
@@ -1378,6 +1707,148 @@ export interface CompetitionItemsSelect<T extends boolean = true> {
         grade?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "events_select".
+ */
+export interface EventsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  domains?:
+    | T
+    | {
+        domain?: T;
+        id?: T;
+      };
+  isActive?: T;
+  locked?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "eventSettings_select".
+ */
+export interface EventSettingsSelect<T extends boolean = true> {
+  tenant?: T;
+  festName?: T;
+  festDescription?: T;
+  participantLabel?:
+    | T
+    | {
+        singular?:
+          | T
+          | {
+              en?: T;
+              ml?: T;
+            };
+        plural?:
+          | T
+          | {
+              en?: T;
+              ml?: T;
+            };
+      };
+  festDate?: T;
+  festStatus?: T;
+  festLogo?: T;
+  organizationLogo?: T;
+  festBanner?: T;
+  introSlide?:
+    | T
+    | {
+        topLabel?: T;
+        titleLine1?: T;
+        titleLine2?: T;
+        titleLine3?: T;
+        bottomText?: T;
+      };
+  flashNews?: T;
+  tickerNews?:
+    | T
+    | {
+        text?: T;
+        id?: T;
+      };
+  adImageUrl?: T;
+  pointsSystem?:
+    | T
+    | {
+        firstPlace?:
+          | T
+          | {
+              groupItem?: T;
+              individualItem?: T;
+            };
+        secondPlace?:
+          | T
+          | {
+              groupItem?: T;
+              individualItem?: T;
+            };
+        thirdPlace?:
+          | T
+          | {
+              groupItem?: T;
+              individualItem?: T;
+            };
+      };
+  gradeSystem?:
+    | T
+    | {
+        key?: T;
+        grade?: T;
+        groupPoints?: T;
+        individualPoints?: T;
+        id?: T;
+      };
+  showPointsOnScoreboard?: T;
+  organizerName?: T;
+  contactEmail?: T;
+  contactPhone?: T;
+  socialLinks?:
+    | T
+    | {
+        platform?: T;
+        url?: T;
+        id?: T;
+      };
+  programFiles?:
+    | T
+    | {
+        title?: T;
+        file?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "eventSeo_select".
+ */
+export interface EventSeoSelect<T extends boolean = true> {
+  tenant?: T;
+  siteName?: T;
+  siteDescription?: T;
+  siteKeywords?: T;
+  siteUrl?: T;
+  favicon?: T;
+  faviconSvg?: T;
+  ogImage?: T;
+  appleTouchIcon?: T;
+  ogTitle?: T;
+  ogDescription?: T;
+  twitterCard?: T;
+  twitterHandle?: T;
+  twitterSite?: T;
+  themeColor?: T;
+  robots?: T;
+  googleSiteVerification?: T;
+  customHeadScripts?: T;
   updatedAt?: T;
   createdAt?: T;
 }
