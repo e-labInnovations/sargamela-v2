@@ -1,6 +1,7 @@
 import { authenticated } from '@/access/authenticated'
 import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
-import { slugField, type CollectionConfig } from 'payload'
+import type { CollectionConfig } from 'payload'
+import { tenantScopedSlugField } from '@/fields/tenantScopedSlug'
 
 export const CompetitionCategories: CollectionConfig<'competitionCategories'> = {
   slug: 'competitionCategories',
@@ -30,7 +31,7 @@ export const CompetitionCategories: CollectionConfig<'competitionCategories'> = 
       },
       required: true,
     },
-    slugField(),
+    tenantScopedSlugField(),
     {
       name: 'order',
       type: 'number',

@@ -11,6 +11,7 @@ import type { Config } from '@/payload-types'
  */
 export const multiTenant = multiTenantPlugin<Config>({
   tenantsSlug: 'events',
+  // Keep in sync with `tenantScopedCollections`.
   collections: {
     participants: {},
     competitionCategories: {},
@@ -21,6 +22,10 @@ export const multiTenant = multiTenantPlugin<Config>({
   },
   userHasAccessToAllTenants: (user) => Boolean(user),
   tenantsArrayField: { includeDefaultField: false },
+  // The plugin's cleanup cascades deletes outside the request transaction and queries a
+  // users `tenants` field we don't have. Events with data are refused instead
+  // (see `preventDeleteWithData`).
+  cleanupAfterTenantDelete: false,
 })
 
 export default multiTenant

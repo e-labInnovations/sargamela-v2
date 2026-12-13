@@ -65,6 +65,92 @@ describe('events (tenants)', () => {
     ).rejects.toThrow()
   })
 
+  it('deleting an event with data is refused', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('delete-full') })
+    createdEventIds.push(event.id)
+    const participant = await payload.create({
+      collection: 'participants',
+      data: { name: 'Keep me', tenant: event.id },
+    })
+
+    await expect(payload.delete({ collection: 'events', id: event.id })).rejects.toThrow(
+      'This event still has data',
+    )
+
+    const stillThere = await payload.findByID({ collection: 'events', id: event.id })
+    expect(stillThere.id).toBe(event.id)
+    const participantAfter = await payload.findByID({
+      collection: 'participants',
+      id: participant.id,
+    })
+    expect(participantAfter.id).toBe(participant.id)
+  })
+
+  it('deleting an empty event works', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('delete-empty') })
+
+    await payload.delete({ collection: 'events', id: event.id })
+
+    const { totalDocs } = await payload.count({
+      collection: 'events',
+      where: { id: { equals: event.id } },
+    })
+    expect(totalDocs).toBe(0)
+  })
+
+  it('same category slug allowed in two events', async () => {
+    const a = await createTestEvent(payload, { slug: uniqueSlug('cat-a') })
+    createdEventIds.push(a.id)
+    const b = await createTestEvent(payload, { slug: uniqueSlug('cat-b') })
+    createdEventIds.push(b.id)
+    const slug = uniqueSlug('juniors')
+
+    await payload.create({
+      collection: 'competitionCategories',
+      data: { name: 'Juniors', slug, order: 0, tenant: a.id },
+    })
+    const inB = await payload.create({
+      collection: 'competitionCategories',
+      data: { name: 'Juniors', slug, order: 0, tenant: b.id },
+    })
+
+    expect(inB.slug).toBe(slug)
+  })
+
+  it('duplicate category slug in one event rejected', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('cat-dup') })
+    createdEventIds.push(event.id)
+    const slug = uniqueSlug('seniors')
+
+    const first = await payload.create({
+      collection: 'competitionCategories',
+      data: { name: 'Seniors', slug, order: 0, tenant: event.id },
+    })
+
+    await expect(
+      payload.create({
+        collection: 'competitionCategories',
+        data: { name: 'Seniors 2', slug, order: 1, tenant: event.id },
+      }),
+    ).rejects.toMatchObject({
+      data: {
+        errors: [
+          expect.objectContaining({
+            message: expect.stringContaining('already used in this event'),
+          }),
+        ],
+      },
+    })
+
+    // Re-saving the same doc with its own slug is fine.
+    const updated = await payload.update({
+      collection: 'competitionCategories',
+      id: first.id,
+      data: { name: 'Seniors renamed' },
+    })
+    expect(updated.slug).toBe(slug)
+  })
+
   it('scoped collections require a tenant', async () => {
     await expect(
       payload.create({ collection: 'participants', data: { name: 'X' } as never }),

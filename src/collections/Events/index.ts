@@ -5,6 +5,7 @@ import { authenticated } from '@/access/authenticated'
 
 import { ensureSingleActive } from './hooks/ensureSingleActive'
 import { normalizeDomains } from './hooks/normalizeDomains'
+import { preventDeleteWithData } from './hooks/preventDeleteWithData'
 
 /**
  * Tenant collection: one document per Sargamela event.
@@ -27,6 +28,7 @@ export const Events: CollectionConfig<'events'> = {
   hooks: {
     beforeValidate: [normalizeDomains],
     afterChange: [ensureSingleActive],
+    beforeDelete: [preventDeleteWithData],
   },
   fields: [
     {
