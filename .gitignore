@@ -24,3 +24,4 @@ node_modules/
 # Generated
 tsconfig.tsbuildinfo
 next-env.d.ts
+/imports

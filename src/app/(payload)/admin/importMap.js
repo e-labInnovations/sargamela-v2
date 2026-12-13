@@ -23,7 +23,6 @@ import { TotalPointsField as TotalPointsField_5fc1e4ebca8f1dc28b0af95aa8aa97ce }
 import { TotalPointsCell as TotalPointsCell_09d4c5caf0bed38edd9439895070230d } from '../../../fields/TotalPointsField/TotalPointsCell'
 import { ExportListMenuItem as ExportListMenuItem_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { ImportListMenuItem as ImportListMenuItem_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
-import { ImportButtonServer as ImportButtonServer_c7908999f5d994e38b89c19d3b5e7043 } from 'payloadcms-json-importer/rsc'
 import { ResultsField as ResultsField_1e8f756401df8608894d345a31bdaa7d } from '../../../fields/ResultsField/ResultsField'
 import { GradeSelectField as GradeSelectField_e5ac3562a03fa55731feac14e8dbd97c } from '../../../fields/GradesField/GradeSelectField'
 import { CloneEventButton as CloneEventButton_c29a9df290c4d86149f320a0076f9f28 } from '@/components/Admin/CloneEventButton'
@@ -79,7 +78,6 @@ export const importMap = {
   "/fields/TotalPointsField/TotalPointsCell#TotalPointsCell": TotalPointsCell_09d4c5caf0bed38edd9439895070230d,
   "@payloadcms/plugin-import-export/rsc#ExportListMenuItem": ExportListMenuItem_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/plugin-import-export/rsc#ImportListMenuItem": ImportListMenuItem_cdf7e044479f899a31f804427d568b36,
-  "payloadcms-json-importer/rsc#ImportButtonServer": ImportButtonServer_c7908999f5d994e38b89c19d3b5e7043,
   "/fields/ResultsField/ResultsField#ResultsField": ResultsField_1e8f756401df8608894d345a31bdaa7d,
   "/fields/GradesField/GradeSelectField#GradeSelectField": GradeSelectField_e5ac3562a03fa55731feac14e8dbd97c,
   "@/components/Admin/CloneEventButton#CloneEventButton": CloneEventButton_c29a9df290c4d86149f320a0076f9f28,

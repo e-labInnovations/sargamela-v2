@@ -4,11 +4,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  payloadcms-json-importer@1.0.9:
-    hash: abee3bcd706c89b23743f508dae524cbf1be5cbffd08518706d7088bde8ce303
-    path: patches/payloadcms-json-importer@1.0.9.patch
-
 importers:
 
   .:
@@ -106,9 +101,6 @@ importers:
       payload:
         specifier: 3.96.0
         version: 3.96.0(bufferutil@4.2.0)(graphql@16.12.0)(typescript@6.0.3)
-      payloadcms-json-importer:
-        specifier: ^1.0.9
-        version: 1.0.9(patch_hash=abee3bcd706c89b23743f508dae524cbf1be5cbffd08518706d7088bde8ce303)(payload@3.96.0(bufferutil@4.2.0)(graphql@16.12.0)(typescript@6.0.3))
       prism-react-renderer:
         specifier: ^2.4.1
         version: 2.4.1(react@19.3.1)
@@ -135,7 +127,7 @@ importers:
         specifier: 1.66.0
         version: 1.66.0
       '@tailwindcss/postcss':
-        specifier: ^4
+        specifier: ^4.3.5
         version: 4.3.5
       '@tailwindcss/typography':
         specifier: ^0.5.20
@@ -4178,12 +4170,6 @@ packages:
     hasBin: true
     peerDependencies:
       graphql: ^16.8.1
-
-  payloadcms-json-importer@1.0.9:
-    resolution: {integrity: sha512-AePcKs9hfh+5OZ12chXGj5Ga/kpBX0/3rvLgXvigTY81NCI/FZ5sXntAOSMEC0mSqIODNk0axQLaNKw7+BCztg==}
-    engines: {node: ^18.20.2 || >=20.9.0, pnpm: ^9 || ^10}
-    peerDependencies:
-      payload: ^3.37.0
 
   pg-cloudflare@1.4.1:
     resolution: {integrity: sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ==}
@@ -9337,10 +9323,6 @@ snapshots:
       - supports-color
       - typescript
       - utf-8-validate
-
-  payloadcms-json-importer@1.0.9(patch_hash=abee3bcd706c89b23743f508dae524cbf1be5cbffd08518706d7088bde8ce303)(payload@3.96.0(bufferutil@4.2.0)(graphql@16.12.0)(typescript@6.0.3)):
-    dependencies:
-      payload: 3.96.0(bufferutil@4.2.0)(graphql@16.12.0)(typescript@6.0.3)
 
   pg-cloudflare@1.4.1:
     optional: true
