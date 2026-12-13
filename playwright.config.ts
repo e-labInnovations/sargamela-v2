@@ -6,6 +6,11 @@ import { defineConfig, devices } from '@playwright/test'
  */
 import 'dotenv/config'
 
+import { assertTestDatabase } from './tests/e2e/helpers/testDatabase'
+
+// Fail fast: the dev server (and the seed helper) would use this DATABASE_URL.
+assertTestDatabase(process.env.DATABASE_URL)
+
 /**
  * See https://playwright.dev/docs/test-configuration.
  */

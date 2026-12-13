@@ -9,6 +9,7 @@
 import { getPayload, type RequiredDataFromCollectionSlug } from 'payload'
 
 import config from '../../../src/payload.config'
+import { assertTestDatabase } from './testDatabase'
 
 const settingsData = (festName: string, tenant: string) =>
   ({ festName, tenant }) as RequiredDataFromCollectionSlug<'eventSettings'>
@@ -22,6 +23,8 @@ const seoData = (siteName: string, tenant: string, ogImage: string) =>
   }) as RequiredDataFromCollectionSlug<'eventSeo'>
 
 const run = async () => {
+  // Must run before Payload connects: seeding flips isActive on real events.
+  assertTestDatabase(process.env.DATABASE_URL)
   const [command, arg] = process.argv.slice(2)
   const payload = await getPayload({ config: await config })
 
