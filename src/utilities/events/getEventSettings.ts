@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { Payload, PayloadRequest } from 'payload'
 
 import configPromise from '@payload-config'
 import { unstable_cache } from 'next/cache'
@@ -26,9 +26,11 @@ export const getEventSettings = async (
   payload: Payload,
   eventId: EventId,
   depth = 0,
+  req?: PayloadRequest,
 ): Promise<EventSetting> => {
   const { docs } = await payload.find({
     collection: 'eventSettings',
+    req,
     where: { tenant: { equals: eventId } },
     limit: 1,
     depth,

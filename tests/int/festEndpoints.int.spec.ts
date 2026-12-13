@@ -1,10 +1,16 @@
-import { getPayload, Payload, type RequiredDataFromCollectionSlug } from 'payload'
+import {
+  getPayload,
+  Payload,
+  type PayloadRequest,
+  type RequiredDataFromCollectionSlug,
+} from 'payload'
+import { sql } from '@payloadcms/db-postgres/drizzle'
 import config from '@/payload.config'
 import type { EventSetting } from '@/payload-types'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { getDetailedScoreboardData, getFullData, getScoreboardData } from '@/endpoints'
+import endpoints, { getDetailedScoreboardData, getFullData, getScoreboardData } from '@/endpoints'
 import { calculateParticipantPoints as calculateParticipantPointsBreakdownFull } from '@/utilities/calculatePoints'
 import { calculateParticipantPoints } from '@/utilities/calculateParticipantPoints'
 import { calculateParticipantPointsBreakdown } from '@/utilities/calculateParticipantPointsBreakdown'
@@ -108,5 +114,122 @@ describe('fest endpoints never mix events', () => {
     expect(
       (await calculateParticipantPointsBreakdownFull(payload, bParticipantId)).totalPoints,
     ).toBe(0)
+  })
+  it('ignores items of other events that reference this event participant', async () => {
+    const seededB = await seedEventData(payload, b.id, {
+      participants: [],
+      categories: [],
+      items: [],
+    })
+    expect(seededB.items).toHaveLength(0)
+    const { docs: bCategories } = await payload.find({
+      collection: 'competitionCategories',
+      where: { tenant: { equals: b.id } },
+      limit: 1,
+    })
+    // Cross-tenant reference: B's item names A's participant as winner and graded participant.
+    const leaky = await payload.create({
+      collection: 'competitionItems',
+      data: {
+        title: 'Leaky Song',
+        category: bCategories[0].id,
+        type: 'group',
+        order: 1,
+        tenant: b.id,
+      },
+    })
+    // Field validation rejects cross-tenant references, so write them through the db adapter.
+    await payload.db.drizzle.execute(
+      sql`update competition_items set results_first_id = ${aParticipantId} where id = ${leaky.id}`,
+    )
+    await payload.db.drizzle.execute(
+      sql`insert into competition_items_grade (_order, _parent_id, id, participant_id, grade)
+          values (1, ${leaky.id}, ${`leak-${leaky.id}`}, ${aParticipantId}, 'a')`,
+    )
+
+    try {
+      expect(await calculateParticipantPoints(payload, aParticipantId)).toBe(10)
+      expect((await calculateParticipantPointsBreakdown(payload, aParticipantId)).total).toBe(10)
+      expect(
+        (await calculateParticipantPointsBreakdownFull(payload, aParticipantId)).totalPoints,
+      ).toBe(13)
+    } finally {
+      // the raw cross-tenant grade row would block deleting participant A during cleanup
+      await payload.delete({ collection: 'competitionItems', id: leaky.id })
+    }
+  })
+})
+
+describe('fest endpoint handlers', () => {
+  const activeBefore: string[] = []
+  const ids: string[] = []
+
+  const call = async (path: string, headers = new Headers()) => {
+    const endpoint = endpoints.find((e) => e.path === path)!
+    return endpoint.handler({ payload, headers } as unknown as PayloadRequest)
+  }
+
+  beforeAll(async () => {
+    payload = await getPayload({ config: await config })
+    const { docs } = await payload.find({
+      collection: 'events',
+      where: { isActive: { equals: true } },
+      pagination: false,
+    })
+    for (const event of docs) {
+      activeBefore.push(event.id)
+      await payload.update({ collection: 'events', id: event.id, data: { isActive: false } })
+    }
+  })
+
+  afterAll(async () => {
+    for (const id of ids) await deleteTestEvent(payload, id)
+    for (const id of activeBefore) {
+      await payload.update({ collection: 'events', id, data: { isActive: true } })
+    }
+  })
+
+  it('404 no-event when no event is active and no host matches', async () => {
+    const res = await call('/fest/scoreboard')
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'no-event' })
+  })
+
+  it('404 no-event-settings for an active event without settings', async () => {
+    const event = await createTestEvent(payload, {
+      slug: uniqueSlug('h-nosettings'),
+      isActive: true,
+    })
+    ids.push(event.id)
+    for (const path of ['/fest/scoreboard', '/fest/detailed', '/fest/detailed-scoreboard']) {
+      const res = await call(path)
+      expect(res.status).toBe(404)
+      expect(await res.json()).toEqual({ error: 'no-event-settings' })
+    }
+    await payload.update({ collection: 'events', id: event.id, data: { isActive: false } })
+  })
+
+  it('200 with the active event data only', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('h-ok'), isActive: true })
+    ids.push(event.id)
+    await payload.create({ collection: 'eventSettings', data: pointsSettings('H', event.id, 9, 1) })
+    const other = await createTestEvent(payload, { slug: uniqueSlug('h-other') })
+    ids.push(other.id)
+    await seedEventData(payload, other.id, { participants: ['Other'], categories: [], items: [] })
+    const seeded = await seedEventData(payload, event.id, {
+      participants: ['Mine'],
+      categories: [],
+      items: [],
+    })
+
+    const res = await call('/fest/scoreboard')
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.participants.map((p: { id: string }) => p.id)).toEqual([seeded.participants[0].id])
+    expect(body.pointsSystem.firstPlace.group).toBe(9)
+
+    const full = await (await call('/fest/detailed')).json()
+    expect(full.settings.festName).toBe('H')
+    await payload.update({ collection: 'events', id: event.id, data: { isActive: false } })
   })
 })

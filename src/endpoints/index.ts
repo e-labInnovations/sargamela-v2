@@ -1,6 +1,8 @@
 import { Event, Participant } from '@/payload-types'
 import type { Endpoint, Payload, PayloadHandler, PayloadRequest } from 'payload'
 
+import type { EventSetting } from '@/payload-types'
+
 import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
 import { EventSettingsMissingError, getEventSettings } from '@/utilities/events/getEventSettings'
 
@@ -33,9 +35,14 @@ export interface PivotTableData {
 /**
  * Calculate scoreboard data with points based on Settings
  */
-export const getScoreboardData = async (payload: Payload, eventId: EventId) => {
+export const getScoreboardData = async (
+  payload: Payload,
+  eventId: EventId,
+  req?: PayloadRequest,
+  preloadedSettings?: EventSetting,
+) => {
   // Get settings for point system
-  const settings = await getEventSettings(payload, eventId)
+  const settings = preloadedSettings ?? (await getEventSettings(payload, eventId, 0, req))
 
   // Get point values from settings (with defaults)
   const pointsSystem = settings.pointsSystem || {}
@@ -62,6 +69,7 @@ export const getScoreboardData = async (payload: Payload, eventId: EventId) => {
 
   // Get all active participants
   const { docs: participants } = await payload.find({
+    req,
     collection: 'participants',
     where: {
       and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
@@ -72,6 +80,7 @@ export const getScoreboardData = async (payload: Payload, eventId: EventId) => {
 
   // Get all competition items with results
   const { docs: competitionItems } = await payload.find({
+    req,
     collection: 'competitionItems',
     limit: 10000,
     depth: 0,
@@ -221,9 +230,11 @@ export const getScoreboardData = async (payload: Payload, eventId: EventId) => {
 export const getDetailedScoreboardData = async (
   payload: Payload,
   eventId: EventId,
+  req?: PayloadRequest,
+  preloadedSettings?: EventSetting,
 ): Promise<PivotTableData[]> => {
   // Get settings for point system
-  const settings = await getEventSettings(payload, eventId)
+  const settings = preloadedSettings ?? (await getEventSettings(payload, eventId, 0, req))
 
   // Get point values from settings (with defaults)
   const pointsSystem = settings.pointsSystem || {}
@@ -250,6 +261,7 @@ export const getDetailedScoreboardData = async (
 
   // Get all competition categories sorted by order
   const { docs: categories } = await payload.find({
+    req,
     collection: 'competitionCategories',
     where: { tenant: { equals: eventId } },
     limit: 100,
@@ -259,6 +271,7 @@ export const getDetailedScoreboardData = async (
 
   // Get all active competition items with category populated
   const { docs: competitionItems } = await payload.find({
+    req,
     collection: 'competitionItems',
     limit: 10000,
     depth: 1, // Populate category to get category ID
@@ -270,6 +283,7 @@ export const getDetailedScoreboardData = async (
 
   // Get all active participants
   const { docs: participants } = await payload.find({
+    req,
     collection: 'participants',
     where: {
       and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
@@ -361,10 +375,11 @@ export const getDetailedScoreboardData = async (
 /**
  * Get full data with settings, participants, and competition items
  */
-export const getFullData = async (payload: Payload, eventId: EventId) => {
-  const settings = await getEventSettings(payload, eventId, 2)
+export const getFullData = async (payload: Payload, eventId: EventId, req?: PayloadRequest) => {
+  const settings = await getEventSettings(payload, eventId, 2, req)
 
   const { docs: competitionItems } = await payload.find({
+    req,
     collection: 'competitionItems',
     limit: 10000,
     depth: 2,
@@ -374,9 +389,9 @@ export const getFullData = async (payload: Payload, eventId: EventId) => {
   })
 
   // Get scoreboard data with calculated scores
-  const scoreboardData = await getScoreboardData(payload, eventId)
+  const scoreboardData = await getScoreboardData(payload, eventId, req, settings)
 
-  const detailedScoreboardData = await getDetailedScoreboardData(payload, eventId)
+  const detailedScoreboardData = await getDetailedScoreboardData(payload, eventId, req, settings)
 
   return {
     settings,
@@ -410,17 +425,19 @@ const endpoints: Endpoint[] = [
   {
     path: '/fest/detailed',
     method: 'get',
-    handler: withCurrentEvent((req, eventId) => getFullData(req.payload, eventId)),
+    handler: withCurrentEvent((req, eventId) => getFullData(req.payload, eventId, req)),
   },
   {
     path: '/fest/scoreboard',
     method: 'get',
-    handler: withCurrentEvent((req, eventId) => getScoreboardData(req.payload, eventId)),
+    handler: withCurrentEvent((req, eventId) => getScoreboardData(req.payload, eventId, req)),
   },
   {
     path: '/fest/detailed-scoreboard',
     method: 'get',
-    handler: withCurrentEvent((req, eventId) => getDetailedScoreboardData(req.payload, eventId)),
+    handler: withCurrentEvent((req, eventId) =>
+      getDetailedScoreboardData(req.payload, eventId, req),
+    ),
   },
 ]
 
