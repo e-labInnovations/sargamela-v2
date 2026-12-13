@@ -1,0 +1,73 @@
+import type { Payload } from 'payload'
+
+import configPromise from '@payload-config'
+import { unstable_cache } from 'next/cache'
+import { getPayload } from 'payload'
+
+import type { Event, EventSeo, EventSetting } from '@/payload-types'
+
+type EventId = Event['id']
+
+export class EventSettingsMissingError extends Error {
+  constructor(eventId: EventId) {
+    super(`Event ${eventId} has no settings document`)
+    this.name = 'EventSettingsMissingError'
+  }
+}
+
+export class EventSeoMissingError extends Error {
+  constructor(eventId: EventId) {
+    super(`Event ${eventId} has no SEO document`)
+    this.name = 'EventSeoMissingError'
+  }
+}
+
+export const getEventSettings = async (
+  payload: Payload,
+  eventId: EventId,
+  depth = 0,
+): Promise<EventSetting> => {
+  const { docs } = await payload.find({
+    collection: 'eventSettings',
+    where: { tenant: { equals: eventId } },
+    limit: 1,
+    depth,
+    pagination: false,
+  })
+  const doc = docs[0]
+  if (!doc) throw new EventSettingsMissingError(eventId)
+  return doc
+}
+
+export const getEventSeo = async (
+  payload: Payload,
+  eventId: EventId,
+  depth = 0,
+): Promise<EventSeo> => {
+  const { docs } = await payload.find({
+    collection: 'eventSeo',
+    where: { tenant: { equals: eventId } },
+    limit: 1,
+    depth,
+    pagination: false,
+  })
+  const doc = docs[0]
+  if (!doc) throw new EventSeoMissingError(eventId)
+  return doc
+}
+
+/** Cached reader, invalidated by the `event_<id>_settings` tag. */
+export const getCachedEventSettings = (eventId: EventId, depth = 0) =>
+  unstable_cache(
+    async () => getEventSettings(await getPayload({ config: configPromise }), eventId, depth),
+    ['eventSettings', String(eventId)],
+    { tags: [`event_${eventId}_settings`] },
+  )
+
+/** Cached reader, invalidated by the `event_<id>_seo` tag. */
+export const getCachedEventSeo = (eventId: EventId, depth = 0) =>
+  unstable_cache(
+    async () => getEventSeo(await getPayload({ config: configPromise }), eventId, depth),
+    ['eventSeo', String(eventId)],
+    { tags: [`event_${eventId}_seo`] },
+  )

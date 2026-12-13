@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
+import { revalidateEventTag } from '@/hooks/revalidateEventTag'
 import { seoFields } from '@/globals/seoFields'
 
 /**
@@ -24,6 +25,9 @@ export const EventSeo: CollectionConfig<'eventSeo'> = {
     delete: authenticated,
     read: anyone,
     update: authenticated,
+  },
+  hooks: {
+    afterChange: [revalidateEventTag('seo')],
   },
   timestamps: true,
   fields: seoFields,

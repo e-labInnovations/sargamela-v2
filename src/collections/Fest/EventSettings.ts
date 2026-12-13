@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
+import { revalidateEventTag } from '@/hooks/revalidateEventTag'
 import { settingsFields } from '@/globals/settingsFields'
 
 /**
@@ -24,6 +25,9 @@ export const EventSettings: CollectionConfig<'eventSettings'> = {
     delete: authenticated,
     read: anyone,
     update: authenticated,
+  },
+  hooks: {
+    afterChange: [revalidateEventTag('settings')],
   },
   timestamps: true,
   fields: settingsFields,
