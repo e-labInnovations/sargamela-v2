@@ -85,7 +85,7 @@ const MobileMenuOverlay = ({
                 {hasNewsUpdate && activeSection !== 'news' && (
                   <span className="ml-auto flex items-center gap-1">
                     <span className="animate-ping absolute h-5 w-5 sm:h-6 sm:w-6 rounded-full bg-news-gold opacity-75"></span>
-                    <span className="relative inline-flex items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-full bg-gradient-to-r from-news-gold to-yellow-600 text-white text-[9px] sm:text-[10px] font-bold shadow-lg uppercase tracking-tight">
+                    <span className="relative inline-flex items-center justify-center px-1.5 sm:px-2 py-0.5 rounded-full bg-linear-to-r/srgb from-news-gold to-yellow-600 text-white text-[9px] sm:text-[10px] font-bold shadow-lg uppercase tracking-tight">
                       New
                     </span>
                   </span>
@@ -102,7 +102,7 @@ const MobileMenuOverlay = ({
 
             {/* Big Screen Display Link */}
             <Link href="/live" onClick={() => setMobileMenuOpen(false)} className="block">
-              <button className="w-full bg-gradient-to-r from-news-red to-news-dark text-white px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center justify-between gap-3 shadow-lg hover:shadow-xl transition-all">
+              <button className="w-full bg-linear-to-r/srgb from-news-red to-news-dark text-white px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center justify-between gap-3 shadow-lg hover:shadow-xl transition-all">
                 <div className="flex items-center gap-3">
                   <Tv className="w-5 h-5" />
                   <span>Big Screen Display</span>

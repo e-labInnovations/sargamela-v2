@@ -57,7 +57,7 @@ export const Footer: React.FC<FooterProps> = ({
   }
 
   return (
-    <footer className="bg-gradient-to-b from-news-dark to-black text-white py-8 px-4">
+    <footer className="bg-linear-to-b/srgb from-news-dark to-black text-white py-8 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Organizer Name */}
         {organizerName && (

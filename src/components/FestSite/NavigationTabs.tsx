@@ -57,7 +57,7 @@ const NavigationTabs = ({ activeSection, scrollToSection, hasNewsUpdate }: Navig
         {hasNewsUpdate && activeSection !== 'news' && (
           <span className="absolute top-0 -right-1 sm:top-1 sm:-right-2 flex items-center justify-center">
             <span className="animate-ping absolute inline-flex h-4 w-4 sm:h-5 sm:w-5 rounded-full bg-news-gold opacity-75"></span>
-            <span className="relative inline-flex items-center justify-center px-1 sm:px-1.5 py-0.5 rounded-full bg-gradient-to-br from-news-gold to-yellow-600 text-white text-[8px] sm:text-[9px] font-bold shadow-lg border border-white uppercase tracking-tight">
+            <span className="relative inline-flex items-center justify-center px-1 sm:px-1.5 py-0.5 rounded-full bg-linear-to-br/srgb from-news-gold to-yellow-600 text-white text-[8px] sm:text-[9px] font-bold shadow-lg border border-white uppercase tracking-tight">
               New
             </span>
           </span>

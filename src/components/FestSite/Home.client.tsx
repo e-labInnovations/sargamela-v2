@@ -122,7 +122,7 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
   // Show loading state
   if (isLoading || !settings) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-linear-to-b/srgb from-slate-50 to-slate-100 flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-news-red mx-auto mb-4"></div>
           <p className="text-gray-600">Loading data...</p>
@@ -134,7 +134,7 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
   // Show error state
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-linear-to-b/srgb from-slate-50 to-slate-100 flex items-center justify-center">
         <div className="text-center text-red-600">
           <p className="text-lg font-bold mb-2">Error loading data</p>
           <p className="text-sm">{error.message}</p>
@@ -144,10 +144,10 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 flex flex-col">
+    <div className="min-h-screen bg-linear-to-b/srgb from-slate-50 to-slate-100 flex flex-col">
       {/* Top Bar */}
       <div className="sticky top-0 z-50 bg-white shadow-md">
-        <div className="h-1 bg-gradient-to-r from-news-red via-news-gold to-news-red"></div>
+        <div className="h-1 bg-linear-to-r/srgb from-news-red via-news-gold to-news-red"></div>
 
         {/* Header */}
         <Header
@@ -176,8 +176,8 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
       />
 
       {/* Main Content - Flex grow to push footer down */}
-      <div className="flex-grow flex flex-col">
-        <div className="flex-grow">
+      <div className="grow flex flex-col">
+        <div className="grow">
           <AnimatePresence mode="wait">
             {/* Home Section */}
             {activeSection === 'home' && (

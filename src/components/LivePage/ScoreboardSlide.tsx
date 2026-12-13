@@ -101,11 +101,11 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
       item.score === 0
         ? 'bg-white border-l-4 border-gray-300'
         : isFirst
-          ? 'bg-gradient-to-br from-news-red to-news-dark text-white'
+          ? 'bg-linear-to-br/srgb from-news-red to-news-dark text-white'
           : rank === 2
-            ? 'bg-gradient-to-br from-yellow-500 to-yellow-700 text-white'
+            ? 'bg-linear-to-br/srgb from-yellow-500 to-yellow-700 text-white'
             : rank === 3
-              ? 'bg-gradient-to-br from-green-600 to-green-800 text-white'
+              ? 'bg-linear-to-br/srgb from-green-600 to-green-800 text-white'
               : 'bg-white border-l-4 border-gray-300'
 
     const textColor = isTop3 ? 'text-white' : 'text-news-black'
@@ -165,7 +165,7 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
           )}
           <h3
             className={`${
-              isFirst ? 'text-4xl md:text-5xl' : 'text-2xl'
+              isFirst ? 'text-4xl md:text-5xl md:leading-none' : 'text-2xl'
             } font-malayalam font-bold leading-tight ${textColor}`}
           >
             {item.name}
@@ -199,7 +199,7 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
   }
 
   return (
-    <div className="flex-grow bg-slate-100 flex flex-col p-4 md:p-8 relative overflow-hidden">
+    <div className="grow bg-slate-100 flex flex-col p-4 md:p-8 relative overflow-hidden">
       {/* Header */}
       <div className="flex justify-between items-end mb-6 border-b-4 border-news-red pb-2">
         <div>
@@ -234,7 +234,7 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
       {remaining.length > 0 && (
         <div
           ref={scrollRef}
-          className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 content-start overflow-y-auto scrollbar-hide"
+          className="grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 content-start overflow-y-auto scrollbar-hide"
           style={{ maxHeight: 'calc(100vh - 400px)' }}
         >
           <AnimatePresence>
@@ -245,7 +245,7 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
 
       {/* Show all in grid if no top 3 (e.g., all teams at 0 or fewer than needed for split) */}
       {top3.length === 0 && (
-        <div className="flex-grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 content-start">
+        <div className="grow grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4 content-start">
           <AnimatePresence>
             {rankedParticipants.map((rankedItem, index) => renderCard(rankedItem, index))}
           </AnimatePresence>

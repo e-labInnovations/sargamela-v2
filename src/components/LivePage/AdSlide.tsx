@@ -9,7 +9,7 @@ interface AdSlideProps {
 
 export const AdSlide: React.FC<AdSlideProps> = ({ imageUrl }) => {
   return (
-    <div className="flex-grow flex flex-col items-center justify-center bg-gradient-to-br from-slate-900 via-black to-slate-900 relative overflow-hidden p-8">
+    <div className="grow flex flex-col items-center justify-center bg-linear-to-br/srgb from-slate-900 via-black to-slate-900 relative overflow-hidden p-8">
       {/* Background decoration */}
       <div className="absolute inset-0 opacity-5 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
 

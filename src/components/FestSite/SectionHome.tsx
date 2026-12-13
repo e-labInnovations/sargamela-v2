@@ -27,7 +27,7 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
       className="space-y-6"
     >
       {/* Hero Banner */}
-      <div className="relative bg-gradient-to-br from-news-dark via-black to-news-black px-4 py-12 overflow-hidden">
+      <div className="relative bg-linear-to-br/srgb from-news-dark via-black to-news-black px-4 py-12 overflow-hidden">
         <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')]"></div>
         <div className="absolute top-10 right-10 w-32 h-32 bg-news-red rounded-full filter blur-3xl opacity-30"></div>
         <div className="absolute bottom-10 left-10 w-32 h-32 bg-news-gold rounded-full filter blur-3xl opacity-30"></div>
@@ -116,19 +116,19 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
 
       {/* Quick Stats */}
       <div className="px-4 grid grid-cols-3 gap-3">
-        <div className="bg-white rounded-lg shadow p-4 text-center">
+        <div className="bg-white rounded-lg shadow-sm p-4 text-center">
           <Trophy className="w-6 h-6 text-news-gold mx-auto mb-2" />
           <div className="text-2xl font-bold text-news-red">{participants.length}</div>
           <div className="text-xs text-gray-600 font-bold">
             {settings.participantLabel.plural.en}
           </div>
         </div>
-        <div className="bg-white rounded-lg shadow p-4 text-center">
+        <div className="bg-white rounded-lg shadow-sm p-4 text-center">
           <Table className="w-6 h-6 text-news-gold mx-auto mb-2" />
           <div className="text-2xl font-bold text-news-red">{categories.length}</div>
           <div className="text-xs text-gray-600 font-bold">Categories</div>
         </div>
-        <div className="bg-white rounded-lg shadow p-4 text-center">
+        <div className="bg-white rounded-lg shadow-sm p-4 text-center">
           <Radio className="w-6 h-6 text-news-gold mx-auto mb-2" />
           <div
             className={cn(
@@ -179,10 +179,10 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
                   className="block"
                 >
                   <div
-                    className={`bg-gradient-to-r ${gradients[index % gradients.length]} text-white rounded-lg shadow-lg p-4 flex items-center justify-between hover:shadow-xl hover:scale-[1.02] transition-all duration-200`}
+                    className={`bg-linear-to-r/srgb ${gradients[index % gradients.length]} text-white rounded-lg shadow-lg p-4 flex items-center justify-between hover:shadow-xl hover:scale-[1.02] transition-all duration-200`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="bg-white bg-opacity-20 p-3 rounded-lg backdrop-blur-sm">
+                      <div className="bg-white/20 p-3 rounded-lg backdrop-blur-xs">
                         <FileText className="w-6 h-6" />
                       </div>
                       <div>
@@ -212,7 +212,7 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
             .map((participant, index) => (
               <div
                 key={participant.id}
-                className={`bg-white rounded-lg shadow p-4 flex items-center justify-between ${
+                className={`bg-white rounded-lg shadow-sm p-4 flex items-center justify-between ${
                   index === 0 ? 'ring-2 ring-news-gold' : 'border border-gray-200'
                 }`}
               >

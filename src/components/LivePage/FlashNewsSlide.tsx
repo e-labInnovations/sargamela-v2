@@ -10,7 +10,7 @@ interface FlashNewsSlideProps {
 
 export const FlashNewsSlide: React.FC<FlashNewsSlideProps> = ({ content }) => {
   return (
-    <div className="flex-grow bg-news-red flex items-center justify-center p-12 relative overflow-hidden">
+    <div className="grow bg-news-red flex items-center justify-center p-12 relative overflow-hidden">
       {/* Animated Background Stripes */}
       <div className="absolute inset-0 opacity-20 bg-[repeating-linear-gradient(45deg,transparent,transparent_20px,#000_20px,#000_40px)]"></div>
 

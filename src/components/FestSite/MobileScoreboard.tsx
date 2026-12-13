@@ -35,7 +35,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
 
     if (rank === 1) {
       return {
-        bg: 'bg-gradient-to-r from-news-red to-news-dark',
+        bg: 'bg-linear-to-r/srgb from-news-red to-news-dark',
         text: 'text-white',
         scoreColor: 'text-news-gold',
         icon: <Trophy className="w-6 h-6 text-news-gold" />,
@@ -43,7 +43,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
     }
     if (rank === 2) {
       return {
-        bg: 'bg-gradient-to-r from-yellow-500 to-yellow-700',
+        bg: 'bg-linear-to-r/srgb from-yellow-500 to-yellow-700',
         text: 'text-white',
         scoreColor: 'text-yellow-100',
         icon: <Medal className="w-6 h-6 text-yellow-100" />,
@@ -51,7 +51,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
     }
     if (rank === 3) {
       return {
-        bg: 'bg-gradient-to-r from-green-600 to-green-800',
+        bg: 'bg-linear-to-r/srgb from-green-600 to-green-800',
         text: 'text-white',
         scoreColor: 'text-green-100',
         icon: <Medal className="w-6 h-6 text-green-100" />,
@@ -134,7 +134,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       Position Points
                     </h4>
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-[0.25rem]">
                         <div className="flex items-center gap-2">
                           <Trophy className="w-5 h-5 text-yellow-500" />
                           <span className="text-sm font-semibold text-gray-800">1st Place</span>
@@ -156,7 +156,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-[0.25rem]">
                         <div className="flex items-center gap-2">
                           <Medal className="w-5 h-5 text-gray-400" />
                           <span className="text-sm font-semibold text-gray-800">2nd Place</span>
@@ -178,7 +178,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded">
+                      <div className="flex items-center justify-between p-3 bg-gray-50 rounded-[0.25rem]">
                         <div className="flex items-center gap-2">
                           <Medal className="w-5 h-5 text-orange-400" />
                           <span className="text-sm font-semibold text-gray-800">3rd Place</span>
@@ -213,11 +213,11 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                         {pointsSystem.grades.map((grade) => (
                           <div
                             key={grade.key}
-                            className="flex items-center justify-between p-3 bg-gray-50 rounded"
+                            className="flex items-center justify-between p-3 bg-gray-50 rounded-[0.25rem]"
                           >
                             <div className="flex items-center gap-2">
                               <span
-                                className={`px-2 py-1 rounded text-sm font-bold uppercase ${getGradeBadgeColor(grade.key)}`}
+                                className={`px-2 py-1 rounded-[0.25rem] text-sm font-bold uppercase ${getGradeBadgeColor(grade.key)}`}
                               >
                                 {grade.label}
                               </span>
@@ -443,10 +443,10 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                       }`}
                                     >
                                       <Users
-                                        className={`w-4 h-4 flex-shrink-0 ${isTop3 ? 'text-white/60' : 'text-gray-500'}`}
+                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-white/60' : 'text-gray-500'}`}
                                       />
                                       <span
-                                        className={`text-xs font-semibold flex-shrink-0 ${isTop3 ? 'text-white/80' : 'text-gray-700'}`}
+                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-white/80' : 'text-gray-700'}`}
                                       >
                                         Group
                                       </span>
@@ -456,7 +456,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                         -
                                       </span>
                                       <span
-                                        className={`px-2 py-0.5 rounded text-xs font-semibold uppercase ${getGradeBadgeColor(gradeEntry.grade)}`}
+                                        className={`px-2 py-0.5 rounded-[0.25rem] text-xs font-semibold uppercase ${getGradeBadgeColor(gradeEntry.grade)}`}
                                       >
                                         {gradeEntry.gradeLabel}
                                       </span>
@@ -477,10 +477,10 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                       }`}
                                     >
                                       <User
-                                        className={`w-4 h-4 flex-shrink-0 ${isTop3 ? 'text-white/60' : 'text-gray-500'}`}
+                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-white/60' : 'text-gray-500'}`}
                                       />
                                       <span
-                                        className={`text-xs font-semibold flex-shrink-0 ${isTop3 ? 'text-white/80' : 'text-gray-700'}`}
+                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-white/80' : 'text-gray-700'}`}
                                       >
                                         Individual
                                       </span>
@@ -490,7 +490,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                         -
                                       </span>
                                       <span
-                                        className={`px-2 py-0.5 rounded text-xs font-semibold uppercase ${getGradeBadgeColor(gradeEntry.grade)}`}
+                                        className={`px-2 py-0.5 rounded-[0.25rem] text-xs font-semibold uppercase ${getGradeBadgeColor(gradeEntry.grade)}`}
                                       >
                                         {gradeEntry.gradeLabel}
                                       </span>

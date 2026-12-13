@@ -35,7 +35,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
   const nameColWidth = 'w-64'
 
   return (
-    <div className="flex-grow bg-white flex flex-col p-2 relative overflow-hidden">
+    <div className="grow bg-white flex flex-col p-2 relative overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-4 mb-2 border-b-2 border-news-black pb-1 shrink-0">
         <div className="bg-news-black text-white text-xl font-display font-bold px-4 py-1 skew-x-[-10deg]">
@@ -47,7 +47,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
       </div>
 
       {/* Table Container - Using Flex to separate Fixed Name Column from Scrolling Data */}
-      <div className="flex-grow flex flex-col bg-slate-50 rounded shadow-inner border border-slate-200 overflow-hidden relative">
+      <div className="grow flex flex-col bg-slate-50 rounded-[0.25rem] shadow-inner border border-slate-200 overflow-hidden relative">
         {/* Header Row Wrapper */}
         <div className="flex border-b-2 border-news-dark bg-news-dark text-white shrink-0 z-20">
           {/* Fixed Top-Left Header */}
@@ -58,7 +58,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
           </div>
 
           {/* Scrolling Headers */}
-          <div className="flex-grow overflow-hidden relative">
+          <div className="grow overflow-hidden relative">
             <motion.div
               animate={{ x: [0, -scrollWidth] }}
               transition={{
@@ -73,7 +73,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
                   key={i}
                   className={`${colWidth} shrink-0 pb-1 font-anek-malayalam text-sm font-bold uppercase tracking-tight border-r border-red-800 text-center flex items-end justify-center max-h-full overflow-hidden`}
                 >
-                  <div className="rotate-180 [writing-mode:vertical-rl] text-left w-full max-h-full flex items-center px-0.5 break-all font-anek-malayalam overflow-hidden">
+                  <div className="rotate-180 [writing-mode:vertical-rl] text-left w-full max-h-full flex items-center pl-0.5 pr-0.5 break-all font-anek-malayalam overflow-hidden">
                     {h}
                   </div>
                 </div>
@@ -86,7 +86,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
         </div>
 
         {/* Body Wrapper */}
-        <div className="flex-grow overflow-hidden flex relative">
+        <div className="grow overflow-hidden flex relative">
           {/* Fixed Left Column (Participant Names) */}
           <div
             className={`${nameColWidth} shrink-0 bg-white border-r border-slate-300 z-10 shadow-[4px_0_5px_rgba(0,0,0,0.1)]`}
@@ -106,7 +106,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
           </div>
 
           {/* Scrolling Data Columns */}
-          <div ref={contentRef} className="flex-grow overflow-hidden relative bg-slate-50">
+          <div ref={contentRef} className="grow overflow-hidden relative bg-slate-50">
             <motion.div
               animate={{ x: [0, -scrollWidth] }}
               transition={{

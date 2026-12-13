@@ -51,7 +51,7 @@ export const MobilePivotTable: React.FC<MobilePivotTableProps> = ({
                     className="px-2 py-3 text-xs font-anek-malayalam font-bold border-r border-red-800 min-w-[60px]"
                   >
                     <div
-                      className="rotate-180 [writing-mode:vertical-rl] mx-auto flex items-center justify-center break-words"
+                      className="rotate-180 [writing-mode:vertical-rl] ml-auto mr-auto flex items-center justify-center break-words"
                       style={{
                         height: `${Math.max(150, header.length * 8)}px`,
                       }}
