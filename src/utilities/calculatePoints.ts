@@ -1,4 +1,7 @@
 import { Payload } from 'payload'
+
+import { getEventSettings } from '@/utilities/events/getEventSettings'
+import { getParticipantEventId } from '@/utilities/events/getParticipantEventId'
 import type { CompetitionItem } from '@/payload-types'
 
 /**
@@ -89,10 +92,8 @@ export async function calculateParticipantPoints(
 ): Promise<ParticipantPointsBreakdown> {
   try {
     // Get settings for point system
-    const settings = await payload.findGlobal({
-      slug: 'settings',
-      depth: 0,
-    })
+    const eventId = await getParticipantEventId(payload, participantId)
+    const settings = await getEventSettings(payload, eventId)
 
     // Get point values from settings (with defaults)
     const pointsSystem = settings.pointsSystem || {}
@@ -116,11 +117,16 @@ export async function calculateParticipantPoints(
     const { docs: competitionItems } = await payload.find({
       collection: 'competitionItems',
       where: {
-        or: [
-          { 'results.First': { equals: participantId } },
-          { 'results.Second': { equals: participantId } },
-          { 'results.Third': { equals: participantId } },
-          { 'grade.participant': { equals: participantId } },
+        and: [
+          { tenant: { equals: eventId } },
+          {
+            or: [
+              { 'results.First': { equals: participantId } },
+              { 'results.Second': { equals: participantId } },
+              { 'results.Third': { equals: participantId } },
+              { 'grade.participant': { equals: participantId } },
+            ],
+          },
         ],
       },
       depth: 0,
@@ -193,11 +199,7 @@ export async function calculateParticipantPoints(
           const gradeParticipantId = gradeEntry.participant
           const gradeKey = gradeEntry.grade
 
-          if (
-            gradeKey &&
-            gradeParticipantId &&
-            gradeParticipantId === participantId
-          ) {
+          if (gradeKey && gradeParticipantId && gradeParticipantId === participantId) {
             // Find the grade config
             const gradeConfig = gradeSystem.find((g: any) => g.key === gradeKey)
             if (gradeConfig) {

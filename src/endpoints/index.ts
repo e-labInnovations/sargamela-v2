@@ -1,5 +1,10 @@
-import { Participant } from '@/payload-types'
-import { Endpoint, Payload } from 'payload'
+import { Event, Participant } from '@/payload-types'
+import type { Endpoint, Payload, PayloadHandler, PayloadRequest } from 'payload'
+
+import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { EventSettingsMissingError, getEventSettings } from '@/utilities/events/getEventSettings'
+
+type EventId = Event['id']
 
 type LeaderboardParticipant = Participant & {
   score: number
@@ -28,12 +33,9 @@ export interface PivotTableData {
 /**
  * Calculate scoreboard data with points based on Settings
  */
-const getScoreboardData = async (payload: Payload) => {
+export const getScoreboardData = async (payload: Payload, eventId: EventId) => {
   // Get settings for point system
-  const settings = await payload.findGlobal({
-    slug: 'settings',
-    depth: 0,
-  })
+  const settings = await getEventSettings(payload, eventId)
 
   // Get point values from settings (with defaults)
   const pointsSystem = settings.pointsSystem || {}
@@ -62,7 +64,7 @@ const getScoreboardData = async (payload: Payload) => {
   const { docs: participants } = await payload.find({
     collection: 'participants',
     where: {
-      active: { equals: true },
+      and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
     },
     limit: 1000,
     depth: 0,
@@ -74,7 +76,7 @@ const getScoreboardData = async (payload: Payload) => {
     limit: 10000,
     depth: 0,
     where: {
-      active: { equals: true },
+      and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
     },
   })
 
@@ -216,12 +218,12 @@ const getScoreboardData = async (payload: Payload) => {
   }
 }
 
-const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableData[]> => {
+export const getDetailedScoreboardData = async (
+  payload: Payload,
+  eventId: EventId,
+): Promise<PivotTableData[]> => {
   // Get settings for point system
-  const settings = await payload.findGlobal({
-    slug: 'settings',
-    depth: 0,
-  })
+  const settings = await getEventSettings(payload, eventId)
 
   // Get point values from settings (with defaults)
   const pointsSystem = settings.pointsSystem || {}
@@ -249,6 +251,7 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
   // Get all competition categories sorted by order
   const { docs: categories } = await payload.find({
     collection: 'competitionCategories',
+    where: { tenant: { equals: eventId } },
     limit: 100,
     depth: 0,
     sort: 'order',
@@ -260,7 +263,7 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
     limit: 10000,
     depth: 1, // Populate category to get category ID
     where: {
-      active: { equals: true },
+      and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
     },
     sort: 'order',
   })
@@ -269,7 +272,7 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
   const { docs: participants } = await payload.find({
     collection: 'participants',
     where: {
-      active: { equals: true },
+      and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
     },
     limit: 1000,
     depth: 0,
@@ -358,25 +361,22 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
 /**
  * Get full data with settings, participants, and competition items
  */
-const getFullData = async (payload: Payload) => {
-  const settings = await payload.findGlobal({
-    slug: 'settings',
-    depth: 2,
-  })
+export const getFullData = async (payload: Payload, eventId: EventId) => {
+  const settings = await getEventSettings(payload, eventId, 2)
 
   const { docs: competitionItems } = await payload.find({
     collection: 'competitionItems',
     limit: 10000,
     depth: 2,
     where: {
-      active: { equals: true },
+      and: [{ tenant: { equals: eventId } }, { active: { equals: true } }],
     },
   })
 
   // Get scoreboard data with calculated scores
-  const scoreboardData = await getScoreboardData(payload)
+  const scoreboardData = await getScoreboardData(payload, eventId)
 
-  const detailedScoreboardData = await getDetailedScoreboardData(payload)
+  const detailedScoreboardData = await getDetailedScoreboardData(payload, eventId)
 
   return {
     settings,
@@ -387,27 +387,40 @@ const getFullData = async (payload: Payload) => {
   }
 }
 
+/**
+ * Resolves the current event and runs `load` with it. Responds 404 when there is no current
+ * event or the event has no settings document.
+ */
+const withCurrentEvent =
+  (load: (req: PayloadRequest, eventId: EventId) => Promise<unknown>): PayloadHandler =>
+  async (req) => {
+    const event = await getCurrentEvent({ payload: req.payload, headers: req.headers })
+    if (!event) return Response.json({ error: 'no-event' }, { status: 404 })
+    try {
+      return Response.json(await load(req, event.id))
+    } catch (error) {
+      if (error instanceof EventSettingsMissingError) {
+        return Response.json({ error: 'no-event-settings' }, { status: 404 })
+      }
+      throw error
+    }
+  }
+
 const endpoints: Endpoint[] = [
   {
     path: '/fest/detailed',
     method: 'get',
-    handler: async (req) => {
-      return Response.json(await getFullData(req.payload))
-    },
+    handler: withCurrentEvent((req, eventId) => getFullData(req.payload, eventId)),
   },
   {
     path: '/fest/scoreboard',
     method: 'get',
-    handler: async (req) => {
-      return Response.json(await getScoreboardData(req.payload))
-    },
+    handler: withCurrentEvent((req, eventId) => getScoreboardData(req.payload, eventId)),
   },
   {
     path: '/fest/detailed-scoreboard',
     method: 'get',
-    handler: async (req) => {
-      return Response.json(await getDetailedScoreboardData(req.payload))
-    },
+    handler: withCurrentEvent((req, eventId) => getDetailedScoreboardData(req.payload, eventId)),
   },
 ]
 

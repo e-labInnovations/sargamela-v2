@@ -1,5 +1,8 @@
 import { Payload } from 'payload'
 
+import { getEventSettings } from '@/utilities/events/getEventSettings'
+import { getParticipantEventId } from '@/utilities/events/getParticipantEventId'
+
 /**
  * Calculate total points for a participant using Payload Local API
  * This is a server-side utility function
@@ -10,10 +13,8 @@ export async function calculateParticipantPoints(
 ): Promise<number> {
   try {
     // Get settings for point system
-    const settings = await payload.findGlobal({
-      slug: 'settings',
-      depth: 0,
-    })
+    const eventId = await getParticipantEventId(payload, participantId)
+    const settings = await getEventSettings(payload, eventId)
 
     // Get point values from settings (with defaults)
     const pointsSystem = settings.pointsSystem || {}
@@ -34,10 +35,15 @@ export async function calculateParticipantPoints(
     const { docs: competitionItems } = await payload.find({
       collection: 'competitionItems',
       where: {
-        or: [
-          { 'results.First': { equals: participantId } },
-          { 'results.Second': { equals: participantId } },
-          { 'results.Third': { equals: participantId } },
+        and: [
+          { tenant: { equals: eventId } },
+          {
+            or: [
+              { 'results.First': { equals: participantId } },
+              { 'results.Second': { equals: participantId } },
+              { 'results.Third': { equals: participantId } },
+            ],
+          },
         ],
       },
       depth: 0,

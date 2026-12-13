@@ -1,5 +1,8 @@
 import { Payload } from 'payload'
 
+import { getEventSettings } from '@/utilities/events/getEventSettings'
+import { getParticipantEventId } from '@/utilities/events/getParticipantEventId'
+
 export interface ParticipantPointsBreakdown {
   total: number
   first: number
@@ -17,10 +20,8 @@ export async function calculateParticipantPointsBreakdown(
 ): Promise<ParticipantPointsBreakdown> {
   try {
     // Get settings for point system
-    const settings = await payload.findGlobal({
-      slug: 'settings',
-      depth: 0,
-    })
+    const eventId = await getParticipantEventId(payload, participantId)
+    const settings = await getEventSettings(payload, eventId)
 
     // Get point values from settings (with defaults)
     const pointsSystem = settings.pointsSystem || {}
@@ -41,10 +42,15 @@ export async function calculateParticipantPointsBreakdown(
     const { docs: competitionItems } = await payload.find({
       collection: 'competitionItems',
       where: {
-        or: [
-          { 'results.First': { equals: participantId } },
-          { 'results.Second': { equals: participantId } },
-          { 'results.Third': { equals: participantId } },
+        and: [
+          { tenant: { equals: eventId } },
+          {
+            or: [
+              { 'results.First': { equals: participantId } },
+              { 'results.Second': { equals: participantId } },
+              { 'results.Third': { equals: participantId } },
+            ],
+          },
         ],
       },
       depth: 0,
