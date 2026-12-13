@@ -1,2 +1,9 @@
-// Intentionally empty until the single `initial` migration is generated at go-live (Task 15).
-export const migrations: { name: string; up: never; down: never }[] = []
+import * as migration_20261213_214730_initial from './20261213_214730_initial';
+
+export const migrations = [
+  {
+    up: migration_20261213_214730_initial.up,
+    down: migration_20261213_214730_initial.down,
+    name: '20261213_214730_initial'
+  },
+];

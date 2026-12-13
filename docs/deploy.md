@@ -1,184 +1,364 @@
 # Deploying
 
-Migration files live in `src/migrations/`. Apply them with `pnpm payload migrate`
-**before** `pnpm build`: the build renders pages from the database, so it needs the new
-schema. The server also runs any pending migrations on start (`prodMigrations` in
-`src/payload.config.ts`), but never during `pnpm build` (the old site may still be serving
-then).
+This file has four parts:
 
-Deploy order for a release with migrations: **stop the site → back up → `pnpm install` →
-`pnpm payload migrate` → `pnpm build` → start the site.** If you forget the migrate step,
-`pnpm build` fails (e.g. `column ... tenant_id does not exist`) without changing the
-database: run the migrate step and build again.
+1. **Go-live of the multi-event version** (one time): moves the site from the old database to a
+   new one. Read it fully before the day.
+2. **Later deploys**: the routine for every release after that.
+3. **Subdomains, proxy and TLS**: nginx, DNS and certificates for event subdomains.
+4. **Later schema changes**: for developers.
 
-Rules:
+Commands are for the aaPanel terminal on the VPS, run in the site folder (the folder with
+`package.json`). `<db_user>`, `<db_password>` and the database names are placeholders: use your
+own.
 
-- **Never run `next dev` / `pnpm dev` against the production database.** Dev mode
-  pushes schema changes directly and writes a `dev` row to `payload_migrations`.
-  The production server then refuses to run migrations.
-- Back up the database before every deploy that adds a migration.
-- `pnpm build` needs `DATABASE_URL` (and the other `.env` values) available, because
-  Next.js renders pages from the database at build time. Build on the VPS with the
-  production `.env` in place.
+General rules:
 
-## Back up (before every deploy with a migration)
+- **Never run `pnpm dev` / `next dev` against a real database.** Dev mode changes the schema
+  directly (that is how the old production schema was made: its `payload_migrations` table
+  holds a single `dev` row).
+- Commands that load Payload get `NODE_ENV=production`, so Payload never changes a schema
+  by itself.
+- `pnpm build` reads the database (pages are rendered at build time), so `.env` must point at
+  the right database **before** you build.
+- Use `npx pnpm@10 ...` for every pnpm command (pnpm 11 is refused by `package.json`).
 
-aaPanel terminal on the VPS. Pass the password with `PGPASSWORD` (or a `~/.pgpass`
-entry) so `pg_dump` doesn't stop at a password prompt:
+## Go-live of the multi-event version (one time)
+
+### What happens
+
+The new version stores everything per **event** (one event = one Sargamela). Its database
+layout is different from the old one (new ids, an `events` table, per-event settings), so it
+cannot run on the old database.
+
+The old database is **never changed**. Instead:
+
+1. You take a fresh dump of the old database and restore it as a separate copy, the
+   **legacy database** (the import reads from this copy).
+2. You create an **empty new database** and build the new layout in it with
+   `payload migrate` (one migration, `initial`).
+3. The **import script** copies everything from the legacy database into the new one.
+4. The **verify script** compares both. Only if it says `OK` do you switch the site to the
+   new database.
+
+**Roll back** = point the site back at the old database (untouched) and redeploy the previous
+build. No restore is needed.
+
+Names used below:
+
+| Name | What it is |
+| --- | --- |
+| `OLD_DB` | the database the live site uses today (the `DATABASE_URL` in `.env`). Never changed. |
+| `LEGACY_DB` | e.g. `sargamela_legacy`: a restored copy of today's dump. The import reads it. |
+| `NEW_DB` | e.g. `sargamela_new`: the new, empty database the site switches to. |
+
+### What the import copies
+
+- One event is created: **Sargamela 2026-27** (slug `sargamela-2026-27`), active, not
+  locked, no domains. All participants, competition categories, competition items (with
+  results and grades) and pages belong to it.
+- The old **Settings** and **SEO** globals (grade system, points, social links, ticker news,
+  program files, robots) become this event's **Event Settings** and **Event SEO**.
+- **Users** keep their email and password: everyone logs in with the same password as
+  before. (On the first login Payload re-saves the password in its newer format; nothing to do.)
+- **Media** rows keep their file names, so the files in `public/media/` keep working. The media
+  folder is not moved or copied: leave it where it is. (`public/media/` is not in git, so
+  `git checkout` does not touch it. If you ever deploy into a different folder, copy
+  `public/media/` there.)
+- Forms, form submissions, redirects and media folders are copied too (none exist today).
+- Every row gets a new id; every link between rows (results, grades, categories, uploads,
+  links inside rich text) is rewritten to the new ids.
+
+Not copied (on purpose):
+
+| Old table | Why |
+| --- | --- |
+| `payload_preferences*` | admin screen settings (column widths, sorting); they reset to defaults |
+| `payload_locked_documents*` | "someone is editing this" locks; stale |
+| `users_sessions` | logins; everyone logs in again (same password) |
+| `payload_migrations` | the new database records its own `initial` migration |
+| `payload_jobs*` | job queue; nothing is queued in this app |
+| `payload_kv` | Payload's internal cache |
+| `exports*` | old CSV export downloads; export again if needed |
+
+The import runs in **one transaction**: it either copies everything or nothing. It refuses to
+run if the new database already has any data, and it stops (writing nothing) if the old
+database contains a table it does not know.
+
+### Changes admins will notice
+
+- One extra admin item, **Events**, and an event picker at the top of the admin: participants,
+  categories, items, pages, Event Settings and Event SEO belong to the selected event.
+- The **JSON importer** plugin is removed. It wrote raw database rows without running Payload's
+  checks (no login check, no event, no lock check). Use the CSV **Import** instead.
+- **CSV import** now runs straight away in the upload request (no background job) and writes
+  into the event selected in the admin.
+- **CSV export is not limited to the selected event**: an export contains rows of all events
+  (every admin can see every event). Filter on the event column if you need one event.
+
+### Before the day: rehearse
+
+A developer rehearsed the whole go-live on 2026-12-14 with the prod dump of 2026-12-13
+(results in "Expected output" below). Rehearse again if the code changed since: run steps 3
+to 10 on a local machine with scratch databases, using a fresh dump.
+
+### Step 0: prepare (any time before)
+
+1. Node **24.22.3 or newer** on the VPS (the repo's `.nvmrc` says 24.24.0):
+
+   ```bash
+   nvm install        # reads .nvmrc
+   nvm use
+   node -v            # v24.22.3 or newer
+   ```
+
+   In aaPanel select the same Node version for the Node project (Website -> Node project ->
+   the project's settings -> Node version).
+
+2. Note what you will need for a rollback:
+
+   ```bash
+   git rev-parse HEAD > ~/sargamela-previous-commit   # the commit that runs today
+   cp .env ~/sargamela-env-before-golive              # today's .env (points at OLD_DB)
+   ```
+
+3. Agree on a **freeze window** with the admins: no edits (results, settings, participants) from
+   step 1 until the site is checked after step 10. Edits made in the old admin after the dump
+   are not copied. Visitors can keep using the site until step 5.
+
+### Step 1: freeze
+
+Tell admins to stop editing and to log out of the admin.
+
+### Step 2: fresh dump of the old database (also your backup)
 
 ```bash
-PGPASSWORD='<db_password>' pg_dump -Fc -h 127.0.0.1 -U <db_user> -d <db_name> -f ~/sargamela-$(date +%F).dump
+export PGHOST=127.0.0.1 PGUSER=<db_user> PGPASSWORD='<db_password>'
+OLD_DB=<old database name>
+pg_dump -Fc -d "$OLD_DB" -f ~/sargamela-$(date +%F).dump
 ```
 
-Check that the dump is real before going on. The file must not be empty, and the
-listing must show table data (about 60 tables, including `participants`, `settings` and
-`payload_migrations`). An empty or failing listing means there is no backup:
+Check that the dump is real. The file must not be empty, and the listing must show table data
+(about 60 tables, including `participants`, `settings` and `users`):
 
 ```bash
 ls -lh ~/sargamela-$(date +%F).dump
 pg_restore -l ~/sargamela-$(date +%F).dump | grep -c "TABLE DATA"
-pg_restore -l ~/sargamela-$(date +%F).dump | grep "TABLE DATA public \(participants\|settings\|payload_migrations\) "
+pg_restore -l ~/sargamela-$(date +%F).dump | grep "TABLE DATA public \(participants\|settings\|users\) "
 ```
 
-## Roll back
+### Step 3: restore the dump as the legacy database
 
-If a deploy goes wrong:
+Create an empty database `sargamela_legacy` (aaPanel -> **Databases** -> **PostgreSQL** ->
+**Add database**, owner `<db_user>`; or `createdb sargamela_legacy` if your user may create
+databases). Then:
 
-1. **Stop the site** (aaPanel → Node project → Stop), so nothing writes to the database.
-2. Empty the schema, then restore the backup into it. Do **not** use
-   `pg_restore --clean`: it only drops objects that are in the dump, so tables and types a
-   migration added (e.g. `events`, `enum_event_*`) survive, block the restore of `media`,
-   and make the next deploy fail with `type ... already exists`.
+```bash
+LEGACY_DB=sargamela_legacy
+pg_restore --no-owner --no-acl -d "$LEGACY_DB" ~/sargamela-$(date +%F).dump
+echo $?    # must be 0
+psql -d "$LEGACY_DB" -Atc "SELECT count(*) FROM participants"   # same number as on the site
+```
 
-   Run as `<db_user>` (the owner of `<db_name>` in aaPanel). If the schema ends up owned
-   by another role, also run `GRANT ALL ON SCHEMA public TO <db_user>;`.
+### Step 4: create the empty new database
+
+Create `sargamela_new` the same way (empty, owner `<db_user>`). Do not restore anything into it.
+
+```bash
+NEW_DB=sargamela_new
+```
+
+Write the two connection URLs once (if the password contains characters like `@ : / ? #`,
+write them URL-encoded, e.g. `@` as `%40`):
+
+```bash
+LEGACY_URL="postgresql://<db_user>:<db_password>@127.0.0.1:5432/$LEGACY_DB"
+NEW_URL="postgresql://<db_user>:<db_password>@127.0.0.1:5432/$NEW_DB"
+```
+
+### Step 5: stop the site and get the new code
+
+1. aaPanel -> Website -> Node project -> **Stop**.
+2. Get the new code and install:
 
    ```bash
-   PGPASSWORD='<db_password>' psql -h 127.0.0.1 -U <db_user> -d <db_name> -v ON_ERROR_STOP=1 \
-     -c 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public; COMMIT;'
-   PGPASSWORD='<db_password>' pg_restore --no-owner --no-acl -h 127.0.0.1 -U <db_user> -d <db_name> ~/sargamela-<date>.dump
+   git fetch origin
+   git checkout main          # or the release tag / commit you deploy
+   git pull
+   npx pnpm@10 install --frozen-lockfile
+   ```
+
+### Step 6: build the schema in the new database
+
+```bash
+DATABASE_URL="$NEW_URL" NODE_ENV=production npx pnpm@10 payload migrate
+```
+
+The output must show `Migrating: 20261213_214730_initial` and `Migrated:  20261213_214730_initial`.
+Check: `psql -d "$NEW_DB" -Atc "SELECT name FROM payload_migrations"` prints exactly one line,
+`20261213_214730_initial`.
+
+### Step 7: import
+
+```bash
+LEGACY_DATABASE_URL="$LEGACY_URL" DATABASE_URL="$NEW_URL" NODE_ENV=production \
+  npx pnpm@10 payload run scripts/import-legacy.ts
+```
+
+It prints which database it reads and which it writes, then one line per table with the
+legacy and the imported row count, then the skipped tables. The last line must be
+`import: done. Next: run scripts/verify-import.ts`. If it prints `import: FAILED, nothing was
+written.`, nothing was written: do not go on; read the message, fix the cause, and either
+rerun (the new database is still empty) or go back to the old site with "Roll back" steps 3
+and 4.
+
+### Step 8: verify (the gate)
+
+```bash
+LEGACY_DATABASE_URL="$LEGACY_URL" DATABASE_URL="$NEW_URL" NODE_ENV=production \
+  npx pnpm@10 payload run scripts/verify-import.ts
+echo $?    # must be 0
+```
+
+It checks: the event, row counts per table, every copied row equals its old row (with new
+ids), every link points at an existing row, the event settings (points and grades) equal the
+old settings, and the scoreboard and the per-category scoreboard equal what the old site
+calculates from the old database. It prints the scores (old -> new) and ends with
+`verify: OK (<n> checks)`.
+
+**If verify fails (`FAIL ...` lines, exit code 1), do not switch.** Go back to the old site
+with "Roll back" steps 3 and 4 (`.env` still points at `OLD_DB`, so skip step 2).
+
+Run verify before anyone logs in to the new database: a login re-saves that user's password
+in the new format, and verify would then report the `users` row as different.
+
+### Step 9: switch the site to the new database
+
+Edit `.env` (aaPanel file manager, or `nano .env`) and change only `DATABASE_URL` to the
+new database:
+
+```
+DATABASE_URL=postgresql://<db_user>:<db_password>@127.0.0.1:5432/sargamela_new
+```
+
+### Step 10: build and start
+
+```bash
+npx pnpm@10 build
+```
+
+It must end without errors (the build reads the new database). Then aaPanel -> Node project
+-> **Start**.
+
+### Step 11: check
+
+```bash
+for p in / /live /admin/login /api/fest/scoreboard; do
+  curl -s -o /dev/null -w "%{http_code} $p\n" "https://sargamela.elabins.com$p"
+done
+curl -s https://sargamela.elabins.com/api/fest/scoreboard | grep -o '"name":"[^"]*"\|"score":[0-9]*'
+```
+
+All four must say `200`, and the scores must be the ones verify printed. Then log in to the
+admin with your usual email and password, open **Events** (one event, active) and **Event
+Settings** (same fest name, points and grades as before), and open the home page and the live
+screen in a browser. Then end the freeze.
+
+Keep `OLD_DB`, `LEGACY_DB` and the dump for a few weeks. After that, `LEGACY_DB` can be dropped;
+keep the dump file and `OLD_DB` until you are sure you will not roll back.
+
+### Roll back
+
+`OLD_DB` was never changed, so rolling back is: run the old code on it again.
+
+1. aaPanel -> Node project -> **Stop**.
+2. Put the old `.env` back (it points at `OLD_DB`):
+
+   ```bash
+   cp ~/sargamela-env-before-golive .env
+   ```
+
+3. Redeploy the previous build:
+
+   ```bash
+   git checkout "$(cat ~/sargamela-previous-commit)"
+   npx pnpm@10 install --frozen-lockfile
+   npx pnpm@10 build
+   ```
+
+   (The old code also runs on Node 24. If you changed the Node version in aaPanel and the old
+   build has trouble, set the version back.)
+4. aaPanel -> Node project -> **Start**, then check `/` and `/api/fest/scoreboard`.
+
+Edits that admins made on the new site after step 10 are not in `OLD_DB`; they are lost by a
+rollback. `NEW_DB` still has them if you need to look something up.
+
+### Expected output (rehearsal of 2026-12-14, prod dump of 2026-12-13)
+
+Import (tables with rows):
+
+```
+created event "Sargamela 2026-27" (sargamela-2026-27) id <uuid>
+media                                                         13        13
+competition_categories                                         5         5
+participants                                                   6         6
+competition_items                                             68        68
+competition_items_grade                                        3         3
+seo -> event_seo                                               1         1
+seo_robots -> event_seo_robots                                 2         2
+settings -> event_settings                                     1         1
+settings_grade_system -> event_settings_grade_system           3         3
+settings_social_links -> event_settings_social_links           2         2
+users                                                          2         2
+```
+
+Verify (end):
+
+```
+scoreboard (legacy -> new):
+  Anangadi                    13 ->    13
+  Thiruthiyad                  6 ->     6
+  Ponnempadam                 20 ->    20
+  Karad                       11 ->    11
+  Vazhayoor                   10 ->    10
+  chunkam                      0 ->     0
+verify: OK (256 checks)
+```
+
+Your numbers will differ if data changed since.
+
+## Later deploys
+
+For every release after the go-live:
+
+1. **Stop the site** (aaPanel -> Node project -> Stop).
+2. **Back up** (`pg_dump`, see step 2 above, with the database in `.env`) and check the dump.
+3. `git pull`, `npx pnpm@10 install --frozen-lockfile`.
+4. `NODE_ENV=production npx pnpm@10 payload migrate` (applies new files in `src/migrations/`,
+   if any; uses `DATABASE_URL` from `.env`).
+5. `npx pnpm@10 build`, then **Start**.
+
+The server also applies pending migrations when it starts (`prodMigrations` in
+`src/payload.config.ts`), but never during `pnpm build`. If you forget step 4 and a release
+has a migration, the build fails without changing the database: run step 4 and build again.
+
+### Roll back a later deploy
+
+1. **Stop the site.**
+2. Empty the schema, then restore the backup into it. Do **not** use `pg_restore --clean`: it
+   only drops what is in the dump, so tables a migration added survive and break the restore.
+   Run as the owner of the database (if the schema ends up owned by another role, also run
+   `GRANT ALL ON SCHEMA public TO <db_user>;`):
+
+   ```bash
+   psql -d <db_name> -v ON_ERROR_STOP=1 -c 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public; COMMIT;'
+   pg_restore --no-owner --no-acl -d <db_name> ~/sargamela-<date>.dump
    echo $?   # must be 0
    ```
 
-   Check: `SELECT name, batch FROM payload_migrations;` shows what it showed at backup time,
-   and `SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'event%';` is 0
-   if you are rolling back the multi-event release.
-
-3. **Redeploy the previous build** (check out the previous commit, `pnpm install`,
-   `pnpm build`), then start the site. Restoring only the database is not enough: the new
-   build would run its migrations again on start.
-
-## Adopting migrations on prod (one time)
-
-The production schema was created by dev-mode push, so `payload_migrations` only
-holds a `dev` row. The first migration, `20261213_153548_baseline`, describes
-that existing schema and must **not** run on prod. You mark it as already
-applied instead.
-
-Do this **before** you build and deploy the version that includes `src/migrations/`.
-(If the `dev` row is still there, `pnpm payload migrate` and the new server prompt and exit.)
-
-1. Back up the database (see "Back up" above) and check the dump.
-
-2. Mark the baseline as applied (psql or aaPanel's database SQL tool), in one transaction:
-
-   ```sql
-   BEGIN;
-   DELETE FROM payload_migrations WHERE name = 'dev';
-   INSERT INTO payload_migrations (name, batch, created_at, updated_at) VALUES ('20261213_153548_baseline', 1, now(), now());
-   COMMIT;
-   ```
-
-   Check: `SELECT name, batch FROM payload_migrations;` should return exactly one row,
-   `20261213_153548_baseline | 1`.
-
-3. Deploy in the order above (stop, `pnpm install`, `pnpm payload migrate`, `pnpm build`,
-   start).
-
-4. The migrate output must **not** show `Migrating: 20261213_153548_baseline`. It shows
-   `Migrating: <name>` only for new migrations.
-
-## Multi-event release (tenancy migration `20261213_160145_tenancy`)
-
-This release makes the site multi-event. `pnpm payload migrate` runs the tenancy migration,
-which:
-
-- creates the first event, **Sargamela 2026-27** (`sargamela-2026-27`, active, not locked);
-- assigns every participant, competition category, competition item and page to it;
-- copies the `Settings` and `SEO` globals (including grade system, social links, ticker
-  news, program files and robots) into that event's `Event Settings` / `Event SEO`;
-- makes category and page slugs unique per event instead of site-wide.
-
-The old `Settings` / `SEO` globals are left in place. The whole migration runs in one
-transaction: if any step fails, nothing is changed and the command prints the error.
-
-Ship it together with the event-scoped reads (plan phases 1 and 2). After the migration,
-admin edits must go to `Event Settings` / `Event SEO`, not the legacy globals.
-
-### Freeze and back up
-
-1. Pick a quiet time (not during a live fest). Tell admins to **stop editing** (results,
-   settings, participants) until the deploy is checked. Edits made between the backup and
-   the deploy are lost if you roll back.
-2. **Stop the site** (aaPanel → Node project → Stop). The old code must not run against the
-   new schema.
-3. Back up and check the dump (see "Back up").
-4. If this is also the first deploy with migrations, do the SQL step of "Adopting migrations
-   on prod" now.
-
-### Deploy
-
-`pnpm install`, then `pnpm payload migrate`, then `pnpm build`, then start the Node
-project. The migrate output must show:
-
-```
-Migrating: 20261213_160145_tenancy
-tenancy migration: created event sargamela-2026-27 (id 1)
-tenancy migration: assigned 6 participants row(s) to the event
-... copied 1 row(s) settings -> event_settings
-... copied 1 row(s) seo -> event_seo
-Migrated:  20261213_160145_tenancy
-```
-
-(The counts are the prod numbers at the time of the rehearsal; yours may differ.)
-
-### Check after deploy
-
-```sql
-SELECT name, batch FROM payload_migrations;                    -- baseline | 1, tenancy | 2
-SELECT id, slug, is_active, locked FROM events;                -- 1 row: sargamela-2026-27 | t | f
-SELECT count(*) FROM participants WHERE tenant_id IS NULL;     -- 0 (same for competition_categories, competition_items, pages)
-SELECT fest_name, tenant_id FROM event_settings;               -- same fest name as the Settings global, tenant 1
-SELECT key, grade, group_points, individual_points FROM event_settings_grade_system ORDER BY _order;
-SELECT site_name, tenant_id FROM event_seo;                    -- same site name as the SEO global, tenant 1
-```
-
-Then open the home page, the live screen and `/api/fest/scoreboard`; they must look the
-same as before. Log in to the admin and check that **Events** lists the event and **Event
-Settings** opens it. If anything is off, follow "Roll back".
-
-### Rehearsal checklist (on a local copy, before touching prod)
-
-1. Restore a fresh prod dump into a scratch database (e.g. `sargamela_rehearsal`).
-2. Apply the baseline adoption SQL above (in `BEGIN; ... COMMIT;`).
-3. Take a backup of the scratch database with the "Back up" commands and check it.
-4. With `DATABASE_URL` pointing at the scratch database: `NODE_ENV=production pnpm payload migrate`
-   (output shows the tenancy migration), then `pnpm build` (exit 0, `payload_migrations`
-   unchanged by the build), then `NODE_ENV=production next start -p 3100` (log shows no
-   `Migrating:` line).
-5. Run the "Check after deploy" queries. Also check that every pre-existing table has the
-   same row count as before, and that `event_settings` / `event_seo` and their array
-   tables match the legacy `settings` / `seo` rows.
-6. `curl` the home page and `/api/fest/scoreboard`: both 200.
-7. Stop the server and rehearse "Roll back" step 2 with the backup from step 3:
-   `pg_restore` exits 0, `payload_migrations` is back to the baseline row only, no
-   `event*` tables or `enum_event_*` types remain, row counts equal the backup.
-8. Start the server again: the log shows `Migrating: 20261213_160145_tenancy` (prodMigrations
-   on start) and the pages return 200. This proves the restored database is clean.
-9. Stop the server and drop the scratch database.
-
-The migration's `down` only works while there is a single event (slugs must be unique
-site-wide again). It refuses to run otherwise. In practice, roll back with the backup.
+3. Redeploy the previous build (check out the previous commit, install, build), then start.
+   Restoring only the database is not enough: the new build would run its migrations again on
+   start.
 
 ## Subdomains, proxy and TLS
 
@@ -271,7 +451,9 @@ server {
 server {
     listen 443 ssl;
     listen [::]:443 ssl;
-    http2 on;
+    http2 on;              # nginx 1.25.1 or newer (check with `nginx -v`). On older nginx
+                           # delete this line and write `listen 443 ssl http2;` and
+                           # `listen [::]:443 ssl http2;` above instead.
     server_name sargamela.elabins.com *.sargamela.elabins.com;
 
     # Written by aaPanel when you apply the certificate (paths differ per site)
@@ -301,7 +483,10 @@ server {
 use `proxy_set_header X-Forwarded-Host $http_x_forwarded_host;` (that passes the client's
 value through).
 
-Save, then **Reload** nginx from aaPanel (or `nginx -t && nginx -s reload`). Keep any
+Save, then **test the config before reloading**: run `nginx -t` in the terminal. It must
+print `syntax is ok` and `test is successful`; if not, fix the file first (a reload with a
+broken file can take every site on the VPS down). Then **Reload** nginx from aaPanel (or
+`nginx -s reload`). Keep any
 `include` lines aaPanel wrote (for example the Let's Encrypt `.well-known` rule); only add
 the missing parts.
 
@@ -376,7 +561,8 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
 | A subdomain shows the **wrong event** (usually the active one) | The hostname is not in that event's **Domains** (typo, or saved on another event), or less than a minute has passed. Check the exact spelling (no `https://`, no path). Then check nginx sends `Host` / `X-Forwarded-Host` as `$host` (`proxy_set_header` lines above). |
 | Every subdomain shows the same event | nginx is not sending the hostname (the app sees `127.0.0.1:3000`). Add the `proxy_set_header Host $host; proxy_set_header X-Forwarded-Host $host;` lines and reload nginx. |
 | **Links, canonical or OG URLs point at the main domain** while browsing a subdomain | The domain is not saved on any event, so the app treats it as unknown and falls back to `NEXT_PUBLIC_SERVER_URL`. Add it to the event's Domains. |
-| Links use `http://` or the browser shows an **endless redirect loop** | `X-Forwarded-Proto` is missing or wrong. Set `proxy_set_header X-Forwarded-Proto $scheme;`. If another proxy/CDN sits in front of nginx and speaks HTTP to it, make sure the redirect rule does not bounce `https` visitors. |
+| Links use `http://` | The app builds `http://` links only when `X-Forwarded-Proto` says `http` (a missing header means `https`). That happens when something in front of nginx (a CDN such as Cloudflare in "Flexible" mode) talks plain HTTP to nginx, so `$scheme` is `http`. Make the CDN connect over HTTPS ("Full (strict)"), or set `proxy_set_header X-Forwarded-Proto https;` if every visitor reaches the site over HTTPS. |
+| The browser shows an **endless redirect loop** | Same cause: a CDN/proxy in front of nginx speaks HTTP to it, and "Force HTTPS" keeps redirecting. Switch the CDN to HTTPS to the origin ("Full (strict)"). |
 | Browser warns about the certificate on subdomains | The certificate does not include `*.sargamela.elabins.com`, or it is the HTTP-01 one. Re-issue with DNS verification (step 3). A wildcard covers one level only: `a.b.sargamela.elabins.com` needs its own. |
 | Certificate renewal fails | The DNS API token expired or lost the permission. Update it under **DNS API** in aaPanel and renew. |
 | `2026.sargamela.elabins.com` does not resolve | The wildcard A record is missing, or DNS has not propagated yet (`dig +short 2026.sargamela.elabins.com`). |
@@ -385,5 +571,11 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
 
 ## Later schema changes (developers)
 
-1. Change the collections or globals, then run `pnpm payload migrate:create <name>` and commit the new file in `src/migrations/`.
-2. Deploy as above (back up first). The server applies the new migrations when it starts.
+1. Change the collections, run `npx pnpm@10 generate:types`, then
+   `npx pnpm@10 payload migrate:create <name>` (it compares the config with the last snapshot
+   in `src/migrations/`). Commit the new files in `src/migrations/` and the updated
+   `src/migrations/index.ts`.
+2. Deploy as in "Later deploys" (back up first).
+
+The go-live schema is the single migration `20261213_214730_initial`. Integration tests do not
+use migrations: they push the current schema into the `sargamela_test` database.

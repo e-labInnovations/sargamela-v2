@@ -101,6 +101,9 @@ importers:
       payload:
         specifier: 3.96.0
         version: 3.96.0(bufferutil@4.2.0)(graphql@16.12.0)(typescript@6.0.3)
+      pg:
+        specifier: 8.20.0
+        version: 8.20.0
       prism-react-renderer:
         specifier: ^2.4.1
         version: 2.4.1(react@19.3.1)
@@ -141,6 +144,9 @@ importers:
       '@types/node':
         specifier: 24.19.5
         version: 24.19.5
+      '@types/pg':
+        specifier: 8.20.0
+        version: 8.20.0
       '@types/react':
         specifier: 19.3.3
         version: 19.3.3
@@ -4186,9 +4192,6 @@ packages:
     peerDependencies:
       pg: '>=8.0'
 
-  pg-protocol@1.10.3:
-    resolution: {integrity: sha512-6DIBgBQaTKDJyxnXaLiLR8wBpQQcGWuAESkRBX/t6OwA8YsqP+iVSiond2EDy6Y/dsGk8rh/jtax3js5NeV7JQ==}
-
   pg-protocol@1.16.1:
     resolution: {integrity: sha512-p9VOFMiHB/ZbJATetbg+99PxssTVSQRnyuPSQ67mN1+1KBOjZaZ83ZQzltnxPhJwSsC3nwVjJ10DVJlerbFzLg==}
 
@@ -7101,7 +7104,7 @@ snapshots:
   '@types/pg@8.20.0':
     dependencies:
       '@types/node': 24.19.5
-      pg-protocol: 1.10.3
+      pg-protocol: 1.16.1
       pg-types: 2.2.0
 
   '@types/prismjs@1.26.5': {}
@@ -9334,8 +9337,6 @@ snapshots:
   pg-pool@3.14.0(pg@8.20.0):
     dependencies:
       pg: 8.20.0
-
-  pg-protocol@1.10.3: {}
 
   pg-protocol@1.16.1: {}
 

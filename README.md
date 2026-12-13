@@ -1,5 +1,10 @@
 # Payload Website Template
 
+> **Sargamela deploys:** see [docs/deploy.md](docs/deploy.md): the one-time go-live of the
+> multi-event version (new database, `payload migrate`, then
+> `scripts/import-legacy.ts` and `scripts/verify-import.ts`), later deploys, rollback, and the
+> subdomain / nginx / TLS setup. Never run `pnpm dev` against a real database.
+
 This is the official [Payload Website Template](https://github.com/payloadcms/payload/blob/main/templates/website). Use it to power websites, blogs, or portfolios from small to enterprise. This repo includes a fully-working backend, enterprise-grade admin panel, and a beautifully designed, production-ready website.
 
 This template is right for you if you are working on:
