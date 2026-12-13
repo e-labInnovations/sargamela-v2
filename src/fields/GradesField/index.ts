@@ -3,7 +3,6 @@ import type { ArrayField, SelectFieldServerComponent } from 'payload'
 export const GradesField: ArrayField = {
   name: 'grade',
   type: 'array',
-  required: true,
   admin: {
     description: 'Assign grades to participants who did not win positions',
   },

@@ -514,17 +514,19 @@ export interface CompetitionItem {
   /**
    * Assign grades to participants who did not win positions
    */
-  grade: {
-    /**
-     * The participant who received this grade
-     */
-    participant: number | Participant;
-    /**
-     * Select the grade to award
-     */
-    grade: string;
-    id?: string | null;
-  }[];
+  grade?:
+    | {
+        /**
+         * The participant who received this grade
+         */
+        participant: number | Participant;
+        /**
+         * Select the grade to award
+         */
+        grade: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
