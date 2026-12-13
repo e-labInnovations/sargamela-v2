@@ -1,7 +1,7 @@
 # Multi-tenant events — design
 
 Date: 2026-12-13
-Status: approved 2026-12-13
+Status: approved 2026-12-13; revised 2026-12-13 (UUID IDs; single `initial` migration + legacy import)
 
 ## Intent
 
@@ -45,10 +45,10 @@ event's data.
 
 - Payload 3.69.0, Postgres (`@payloadcms/db-postgres`), Next.js 15.4.
 - Plugin: `@payloadcms/plugin-multi-tenant`, pinned to the same version as other
-  Payload packages (3.69.0).
+  Payload packages (3.96.0 after the dependency upgrade).
 - **Prod has no migrations**: `payload_migrations` contains only the `dev` push
-  marker (batch -1). The schema was created by dev-mode push. A migration baseline
-  has to be established before the tenant migration can run on prod.
+  marker (batch -1). The schema was created by dev-mode push, with integer IDs. Prod's
+  database is left untouched; the new schema is built in a new database (see Schema and data move).
 - Server-side Local API calls bypass access control by default, so the plugin's
   automatic tenant filtering does **not** protect `payload.find` calls in
   endpoints/utilities. Every such call needs an explicit tenant filter.
@@ -141,27 +141,44 @@ operations receive `req`):
 Any failure rolls back everything. Hooks that would cause side effects during the copy
 (e.g. the "one active" hook) must not fire, or must be safe; use a `context` flag.
 
-### Migrations and deploy (owner: "create a full migration")
+### IDs: UUID (owner decision, revision 2026-12-13)
 
-- Prod's schema came from dev-mode push; there is no `src/migrations`. Move to real migrations:
-  1. **Baseline migration** generated from the current schema (before any tenant change). It must
-     produce exactly today's prod schema.
-  2. On prod, mark the baseline as already applied (insert its row into `payload_migrations`
-     and remove the `dev` push marker) instead of running it, because the tables already exist.
-  3. **Tenant migration**: schema changes for the plugin + the data move below.
-- Migrations run on server start via the Postgres adapter's `prodMigrations` *(builder's call: the
-  owner didn't describe the deploy flow, and running on start can't be forgotten)*.
-- Dev-mode push must never run against prod again. Document it in the README and keep
-  `push` off for anything that isn't the local DB.
-- Before running on prod: take a `pg_dump` backup (restore path tested locally).
+- Postgres adapter `idType: 'uuid'` for every collection. Code must not assume numeric IDs
+  (no `parseInt` on IDs, no loose `==` between IDs of different types).
 
-### Migration of existing data
+### Schema and data move: one migration + one import (owner decision, revision 2026-12-13)
 
-- Migration: create event "Sargamela 2026-27" (`isActive = true`), assign every existing
-  participant/category/item/page to it, and move the `settings` and `seo` global data into
-  `eventSettings` / `eventSeo` documents for that event.
-- Rehearse on the local copy of prod (`sargamela_v2`, restored from the 2026-12-13 dump) and
-  compare the public site and live screen before and after. They must be identical.
+Supersedes the earlier "baseline + tenancy migration applied in place" approach. Prod's database is
+**never modified**; a new database is built and filled.
+
+- **One migration, `initial`**, generated at the end of the work from the final config (UUID IDs,
+  events, eventSettings, eventSeo, no legacy `settings`/`seo` globals). It creates the whole schema
+  from an empty database. No other migrations exist at go-live; the earlier baseline/tenancy
+  migrations are deleted.
+- **One-time import script** (`scripts/import-legacy.ts`, run via `payload run`), reading the legacy
+  database (the prod dump restored into its own database, given by `LEGACY_DATABASE_URL`) and writing
+  into the new one:
+  - every imported row gets a new UUID; an old-id → new-id map per collection rewrites every
+    reference (relationships, uploads, array `_parent_id`, rels tables);
+  - creates event "Sargamela 2026-27" (slug `sargamela-2026-27`, active, unlocked) and assigns all
+    participants, categories, items and pages to it;
+  - legacy `settings` / `seo` globals (and their array tables) → that event's `eventSettings` /
+    `eventSeo`;
+  - users copied with their password hash and salt so logins keep working;
+  - media rows copied; filenames unchanged, so files on disk stay valid;
+  - forms / form submissions / redirects copied if present;
+  - not imported: `payload_preferences*`, `payload_locked_documents*`, `users_sessions`,
+    `payload_migrations` (UI/session state; admins log in again);
+  - runs in one transaction; prints per-collection counts; refuses to run if the target already has data.
+- **Verification** compares legacy vs new: per-collection counts, every relationship resolves,
+  scoreboard/points output identical for the event, settings values identical.
+- **Go-live:** freeze admin edits → fresh `pg_dump` of prod → restore it as the legacy DB → create an
+  empty new DB → `payload migrate` → run the import → verify → switch `DATABASE_URL` to the new DB →
+  build → start. **Rollback:** point `DATABASE_URL` back at the untouched old DB and redeploy the
+  previous build.
+- Migrations run with `payload migrate` before the build (prod migrations are skipped during
+  `next build`); dev-mode push never targets prod.
+- Rehearse the whole go-live from `~/Downloads/sargamela.dump` until a full run is clean.
 
 ### Subdomains (later phase)
 
@@ -194,21 +211,21 @@ Any failure rolls back everything. Hooks that would cause side effects during th
 ## Timing
 
 A fest is coming up; the date isn't fixed. So:
-- Phase 1 runs on prod **before** data entry for the coming fest starts, or after it ends, never during.
-  It needs a short freeze (no admin edits) and the backup above.
+- The go-live runs on prod **before** data entry for the coming fest starts, or after it ends, never during.
+  It needs a short freeze (no admin edits) and a fresh dump.
 - Phases 1 → 2 → 3 come first (tenancy, scoped reads, cloning/locking). Subdomains (phase 4) are last
   and can slip past the fest.
 
 ## Phases
 
-1. **Tenancy + migration**: plugin, `events`, `eventSettings`, `eventSeo`, migration baseline,
-   data migration. Site behaves exactly as today.
+1. **Tenancy**: plugin, `events`, `eventSettings`, `eventSeo`; UUID IDs.
 2. **Scoped reads**: `getCurrentEvent`, explicit tenant filters everywhere, admin components read
    the selected event, tests proving two events never mix.
 3. **Locking + cloning**.
 4. **Subdomains**: domain resolution, per-event URLs and caching, nginx + TLS.
+5. **Go-live**: `initial` migration, legacy import script, full rehearsal from the prod dump, runbook.
 
-Each phase is deployable on its own.
+Nothing is deployed before phase 5; the go-live ships phases 1–4 together (subdomain DNS/nginx can follow later).
 
 ## Left to the builder
 
