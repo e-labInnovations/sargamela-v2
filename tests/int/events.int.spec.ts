@@ -1,4 +1,9 @@
-import { getPayload, Payload, type RequiredDataFromCollectionSlug } from 'payload'
+import {
+  getPayload,
+  Payload,
+  type PayloadRequest,
+  type RequiredDataFromCollectionSlug,
+} from 'payload'
 import config from '@/payload.config'
 import type { EventSetting } from '@/payload-types'
 
@@ -149,6 +154,25 @@ describe('events (tenants)', () => {
       data: { name: 'Seniors renamed' },
     })
     expect(updated.slug).toBe(slug)
+  })
+
+  it('admin users list works with an event selected', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('users-filter') })
+    createdEventIds.push(event.id)
+
+    // What the admin List view does: merge the collection's baseFilter, evaluated with the
+    // tenant selector cookie, into the users query.
+    const req = {
+      payload,
+      headers: new Headers({ cookie: `payload-tenant=${event.id}` }),
+      user: null,
+    } as unknown as PayloadRequest
+    const baseFilter = payload.collections.users.config.admin.baseFilter
+    const where = baseFilter ? await baseFilter({ limit: 10, page: 1, req, sort: 'id' }) : null
+
+    await expect(
+      payload.find({ collection: 'users', where: where ?? undefined, limit: 1 }),
+    ).resolves.toBeDefined()
   })
 
   it('scoped collections require a tenant', async () => {

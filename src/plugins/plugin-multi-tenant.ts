@@ -22,6 +22,9 @@ export const multiTenant = multiTenantPlugin<Config>({
   },
   userHasAccessToAllTenants: (user) => Boolean(user),
   tenantsArrayField: { includeDefaultField: false },
+  // Users have no `tenants` array (above), so the plugin's users list filter on
+  // `tenants.tenant` would make the admin Users list throw once an event is selected.
+  useUsersTenantFilter: false,
   // The plugin's cleanup cascades deletes outside the request transaction and queries a
   // users `tenants` field we don't have. Events with data are refused instead
   // (see `preventDeleteWithData`).
