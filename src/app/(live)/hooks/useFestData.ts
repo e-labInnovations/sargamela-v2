@@ -55,6 +55,7 @@ export const transformToPivotTables = (data: PivotTableData[] | undefined): Pivo
     rows: item.rows.map((row) => ({
       category: row.category,
       values: row.values,
+      firsts: row.firsts,
       total: row.total,
     })),
   }))

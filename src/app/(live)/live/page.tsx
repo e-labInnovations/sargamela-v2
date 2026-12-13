@@ -194,7 +194,6 @@ const LivePageContent: React.FC = () => {
               data={currentView.data}
               pageIndex={currentView.index ?? 0}
               participantLabel={participantLabel}
-              pointsSystem={generalData?.pointsSystem}
             />
           )}
           {currentView.type === 'FLASH' && <FlashNewsSlide content={flashNewsContent} />}

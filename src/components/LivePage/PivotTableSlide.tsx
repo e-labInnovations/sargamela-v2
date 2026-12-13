@@ -3,20 +3,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { PivotTableData } from '@/app/(frontend)/types'
-import { PointsSystem } from '@/types/common'
 
 interface PivotTableSlideProps {
   data: PivotTableData
   pageIndex: number
   participantLabel?: string
-  pointsSystem?: PointsSystem
 }
 
 export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
   data,
   pageIndex,
   participantLabel = 'മദ്രസ',
-  pointsSystem,
 }) => {
   const contentRef = useRef<HTMLDivElement>(null)
   const [scrollWidth, setScrollWidth] = useState(0)
@@ -126,8 +123,7 @@ export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
                     <div
                       key={i}
                       className={`${colWidth} shrink-0 flex items-center justify-center text-sm font-mono border-r border-slate-200 ${
-                        v === pointsSystem?.firstPlace.group ||
-                        v === pointsSystem?.firstPlace.individual
+                        row.firsts?.[i]
                           ? 'bg-green-600 text-white font-bold'
                           : 'text-slate-700'
                       }`}

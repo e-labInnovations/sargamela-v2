@@ -71,6 +71,7 @@ export interface PivotTableData {
 export interface PivotRow {
   category: string // Participant name
   values: number[] // Points per competition item
+  firsts: boolean[] // Per competition item: true when this participant won first place
   total: number
 }
 

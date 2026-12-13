@@ -96,6 +96,17 @@ describe('fest endpoints never mix events', () => {
     expect(tables[0].rows).toHaveLength(1)
   })
 
+  it('detailed scoreboard marks first places, whatever the points add up to', async () => {
+    // A: first place (10) + grade a (3) = 13, which matches no first-place value
+    const [tableA] = await getDetailedScoreboardData(payload, a.id)
+    expect(tableA.rows[0].values).toEqual([13])
+    expect(tableA.rows[0].firsts).toEqual([true])
+
+    // B: no results, so no first place even though the cell is empty
+    const [tableB] = await getDetailedScoreboardData(payload, b.id)
+    expect(tableB.rows[0].firsts).toEqual([false])
+  })
+
   it('full data is scoped to the event, including settings', async () => {
     const full = await getFullData(payload, b.id)
     expect(full.settings.festName).toBe('B')

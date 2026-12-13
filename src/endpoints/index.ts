@@ -23,6 +23,7 @@ type LeaderboardParticipant = Participant & {
 export interface PivotRow {
   category: string
   values: number[] // Columns data
+  firsts: boolean[] // Per column: true when this participant won first place
   total: number
 }
 
@@ -306,6 +307,7 @@ export const getDetailedScoreboardData = async (
     // Build rows for each participant
     const rows: PivotRow[] = participants.map((participant) => {
       const values: number[] = []
+      const firsts: boolean[] = []
       let totalPoints = 0
 
       // For each competition item, calculate points for this participant
@@ -349,12 +351,14 @@ export const getDetailedScoreboardData = async (
         }
 
         values.push(itemPoints)
+        firsts.push(firstId === participant.id)
         totalPoints += itemPoints
       })
 
       return {
         category: participant.name,
         values,
+        firsts,
         total: totalPoints,
       }
     })

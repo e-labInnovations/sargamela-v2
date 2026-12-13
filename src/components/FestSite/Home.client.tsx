@@ -208,7 +208,6 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
               <SectionCategories
                 categories={categories}
                 settings={settings}
-                pointsSystem={festData?.pointsSystem}
               />
             )}
 
