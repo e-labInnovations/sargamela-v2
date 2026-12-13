@@ -12,8 +12,8 @@
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
     "ii": "cross-env NODE_OPTIONS=--no-deprecation pnpm --ignore-workspace install",
-    "lint": "cross-env NODE_OPTIONS=--no-deprecation next lint",
-    "lint:fix": "cross-env NODE_OPTIONS=--no-deprecation next lint --fix",
+    "lint": "cross-env NODE_OPTIONS=--no-deprecation eslint .",
+    "lint:fix": "cross-env NODE_OPTIONS=--no-deprecation eslint . --fix",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
     "reinstall": "cross-env NODE_OPTIONS=--no-deprecation rm -rf node_modules && rm pnpm-lock.yaml && pnpm --ignore-workspace install",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",
@@ -63,7 +63,6 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "1.66.0",
     "@tailwindcss/typography": "^0.5.20",
     "@testing-library/react": "16.3.3",
@@ -74,7 +73,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "autoprefixer": "^10.7.1",
     "copyfiles": "^2.4.1",
-    "eslint": "^9.39.5",
+    "eslint": "^10.17.0",
     "eslint-config-next": "16.5.1",
     "jsdom": "31.3.0",
     "playwright": "1.66.0",

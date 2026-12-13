@@ -88,7 +88,6 @@ export async function calculateParticipantPoints(
   participantId: string,
 ): Promise<ParticipantPointsBreakdown> {
   try {
-
     // Get settings for point system
     const settings = await payload.findGlobal({
       slug: 'settings',
