@@ -19,8 +19,9 @@
 - At most one event has `isActive = true`.
 - Server-side `payload.find` / `findByID` / `count` on a tenant-scoped collection **must** include `tenant: { equals: eventId }` in `where` (or fetch by an ID already known to belong to the event).
 - Nested Local API calls in hooks/endpoints pass `req`.
-- First event: name `Sargamela 2026-27`, slug `sargamela-2026-27`, `isActive: true`, `locked: false`, no domains.
-- Migrations run on start via `prodMigrations`; dev push must never target prod.
+- First event (created by the Task 15 import): name `Sargamela 2026-27`, slug `sargamela-2026-27`, `isActive: true`, `locked: false`, no domains.
+- IDs: Postgres adapter `idType: 'uuid'` (from Task V1). No numeric-ID assumptions.
+- Migrations: none until Task 15, which generates a single `initial` migration from the final config; until then int tests use schema push into `sargamela_test`. Prod data reaches the new schema only via the Task 15 import script; prod's database is never modified. Dev push must never target prod.
 - Run `pnpm generate:types` after every schema change and `pnpm generate:importmap` after adding admin components; `npx tsc --noEmit` must pass at the end of every task.
 - Use `npx pnpm@10` for every pnpm command (engines rejects pnpm 11).
 
@@ -75,7 +76,7 @@
 - [ ] **Step 3:** Run `npx pnpm@10 test:int`. Expected: `api.int.spec.ts` passes (schema is pushed into `sargamela_test` on init).
 - [ ] **Step 4:** Document the test DB in README. Commit: `test: run int tests against isolated sargamela_test db`.
 
-### Task 2: Migration baseline
+### Task 2: Migration baseline *(done; superseded by Task 15 — its migration is deleted in Task V1)*
 
 **Files:**
 - Modify: `src/payload.config.ts` (db adapter)
@@ -113,7 +114,7 @@
 - [ ] **Step 6:** `npx pnpm@10 generate:types && npx pnpm@10 generate:importmap && npx tsc --noEmit`, then `npx pnpm@10 test:int`. Expected: PASS.
 - [ ] **Step 7:** Commit: `feat: add events tenant collection with per-event settings and seo`.
 
-### Task 4: Tenancy migration with data move
+### Task 4: Tenancy migration with data move *(done; superseded by Task 15 — migration deleted in Task V1, its SQL copy logic and rehearsal lessons reused by the import script)*
 
 **Files:**
 - Create: `src/migrations/<timestamp>_tenancy.ts`
@@ -169,9 +170,18 @@ Owner decisions (2026-12-13): upgrade all packages to latest after Task 4; use t
 - [ ] **Step 3:** `tsc`, lint, `test:int`, `test:e2e`, production build pass. Screenshot the same pages to `screens/after/`; compare each pair and fix visible regressions (spacing, colours, fonts, borders, animations). List any intentional differences.
 - [ ] **Step 4:** Commit: `chore: upgrade tailwind 4 and ui libraries`.
 
+### Task V1: UUID IDs
+
+**Files:** `src/payload.config.ts`, `src/migrations/*` (delete baseline + tenancy; keep an empty `migrations` export and the build-phase guard), code and tests that assume numeric IDs, `src/payload-types.ts`.
+
+- [ ] **Step 1: Failing test** `ids are uuids`: create an event and a participant → both ids match `/^[0-9a-f-]{36}$/`.
+- [ ] **Step 2:** Run, expect FAIL. **Step 3:** `postgresAdapter({ idType: 'uuid', ... })`; delete the two migration files (+ their `.json`); `src/migrations/index.ts` exports `[]`.
+- [ ] **Step 4:** Remove numeric-ID assumptions: `grep -rnE "parseInt\(|Number\(.*[iI]d|: number" src tests` over id handling (e.g. `calculatePoints.ts` `participantIdNum`), loose `==` between ids, `number` id types in helpers/hooks/tests. `generate:types`, `npx tsc --noEmit`, drop and recreate `sargamela_test`, `test:int` all pass.
+- [ ] **Step 5:** Commit: `feat: switch to uuid ids and drop interim migrations`.
+
 ## Phase 2 — Event-scoped reads
 
-> **Ship Phases 1 and 2 to prod together.** After Phase 1 alone, admin edits to settings would go to the legacy global while the copy in `eventSettings` goes stale.
+> Nothing ships before Task 15's go-live. Execution order: U1 → V1 → U2 → U3 → Tasks 5–14 → Task 15.
 
 ### Task 5: Event settings/SEO readers
 
@@ -244,10 +254,9 @@ Owner decisions (2026-12-13): upgrade all packages to latest after Task 4; use t
 **Files:**
 - Delete: `src/globals/Settings.ts`, `src/globals/SEO.ts`, `src/globals/hooks.ts` (if unused), `src/utilities/getGlobals.ts` (if unused)
 - Modify: `src/globals/index.ts`, `src/payload.config.ts`
-- Create: `src/migrations/<timestamp>_drop_legacy_globals.ts`
 
-- [ ] **Step 1:** Remove globals from config; `migrate:create drop_legacy_globals`; confirm the SQL drops only `settings*` and `seo*` tables.
-- [ ] **Step 2:** Re-run the Task 4 rehearsal end to end on a fresh dump restore (baseline mark → `migrate`). Expected: all three migrations apply, site renders the same as prod (compare home, `/live`, admin settings).
+- [ ] **Step 1:** Remove globals from config (no migration: Task 15 generates the schema; its import reads legacy globals straight from the legacy DB).
+- [ ] **Step 2:** `grep -rn "slug: 'settings'\|slug: 'seo'\|findGlobal" src` returns nothing.
 - [ ] **Step 3:** `generate:types`, `tsc --noEmit`, `test:int`, `test:e2e` pass. Commit: `refactor: remove legacy settings and seo globals`.
 
 ## Phase 3 — Locking and cloning
@@ -320,3 +329,23 @@ Owner decisions (2026-12-13): upgrade all packages to latest after Task 4; use t
 - [ ] **Step 1:** Document the aaPanel nginx site for `*.sargamela.elabins.com` → `127.0.0.1:3000` with `proxy_set_header Host $host; proxy_set_header X-Forwarded-Host $host; proxy_set_header X-Forwarded-Proto $scheme;`, a wildcard certificate via DNS challenge, and "adding an event subdomain = add the hostname to the event's Domains".
 - [ ] **Step 2:** Local check: add `127.0.0.1 2026.sargamela.test` to `/etc/hosts`, set that domain on a cloned event, open `http://2026.sargamela.test:3000` → that event's fest name; `http://localhost:3000` → active event.
 - [ ] **Step 3:** Commit: `docs: subdomain proxy and tls runbook`.
+
+## Phase 5 — Go-live
+
+### Task 15: `initial` migration, legacy import, rehearsal, runbook
+
+**Files:**
+- Create: `src/migrations/<timestamp>_initial.ts` (+ `.json`), `scripts/import-legacy.ts`, `scripts/verify-import.ts`
+- Modify: `docs/deploy.md` (rewrite), `README.md`
+- Test: `tests/int/importLegacy.int.spec.ts`
+
+**Interfaces:**
+- `pnpm payload run scripts/import-legacy.ts` with `LEGACY_DATABASE_URL` (source) and `DATABASE_URL` (target, empty, migrated). Behaviour exactly as the spec's "Schema and data move" section: new UUID per row, per-collection old→new id map rewriting every reference, event `sargamela-2026-27` created active, legacy settings/seo (+ array tables) → eventSettings/eventSeo, users with hash+salt, media rows (same filenames), forms/redirects if present; skips preferences, locked docs, sessions, migrations; one transaction; refuses a non-empty target; prints per-collection counts.
+- `pnpm payload run scripts/verify-import.ts`: compares legacy vs new — counts per collection, every relationship resolves, scoreboard output (`getScoreboardData` / `getDetailedScoreboardData` for the event) equals the legacy computation, eventSettings values equal legacy settings.
+
+- [ ] **Step 1:** On an empty scratch DB generate `migrate:create initial`; confirm `payload migrate` on an empty DB builds the full schema and `payload_migrations` holds only `initial`.
+- [ ] **Step 2: Failing int test** `imports a legacy fixture`: a small legacy-shaped fixture DB (integer ids, settings/seo globals, 2 participants, 1 category, 2 items with results and one grade, 1 user, 1 media) → after import: counts match, item results/grades point at the new participant UUIDs, event active, eventSettings grade system equals legacy, user can `payload.login` with the legacy password.
+- [ ] **Step 3:** Implement import + verify scripts. Run test, expect PASS.
+- [ ] **Step 4:** Full rehearsal from `~/Downloads/sargamela.dump`: restore → legacy DB; empty new DB → `payload migrate` → import → verify (all green) → build → `start -p 3100` → `/`, `/live`, `/admin/login`, `/api/fest/scoreboard` 200 and scoreboard equals legacy → log in as a legacy user. Repeat until a full run is clean; drop scratch DBs.
+- [ ] **Step 5:** Rewrite `docs/deploy.md`: freeze → fresh `pg_dump` → restore as legacy DB → create empty DB → `payload migrate` → import → verify → switch `DATABASE_URL` → build → start; rollback = point `DATABASE_URL` back at the untouched old DB + redeploy previous build; Node ≥ 24.22.3 on the VPS; media folder unchanged.
+- [ ] **Step 6:** Commit: `feat: single initial migration and legacy import for go-live`.
