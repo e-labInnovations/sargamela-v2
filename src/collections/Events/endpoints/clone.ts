@@ -1,0 +1,55 @@
+import type { PayloadHandler } from 'payload'
+import { commitTransaction, initTransaction, killTransaction } from 'payload'
+
+import { cloneEvent } from '../cloneEvent'
+
+const SLUG_PATTERN = /^[a-z0-9-]+$/
+
+/** `POST /api/events/:id/clone` with `{ name, slug }`. Runs the whole clone in one transaction. */
+export const cloneEventHandler: PayloadHandler = async (req) => {
+  if (!req.user) return Response.json({ error: 'unauthorized' }, { status: 401 })
+
+  const sourceEventId = req.routeParams?.id
+  if (typeof sourceEventId !== 'string' || sourceEventId === '') {
+    return Response.json({ error: 'invalid-event' }, { status: 400 })
+  }
+
+  let body: unknown
+  try {
+    body = await req.json?.()
+  } catch {
+    body = undefined
+  }
+  const { name, slug } = (body ?? {}) as { name?: unknown; slug?: unknown }
+  if (typeof name !== 'string' || name.trim() === '') {
+    return Response.json({ error: 'name-required' }, { status: 400 })
+  }
+  if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) {
+    return Response.json({ error: 'invalid-slug' }, { status: 400 })
+  }
+
+  const taken = await req.payload.count({
+    collection: 'events',
+    where: { slug: { equals: slug } },
+    req,
+  })
+  if (taken.totalDocs > 0) return Response.json({ error: 'slug-taken' }, { status: 400 })
+
+  const source = await req.payload.count({
+    collection: 'events',
+    where: { id: { equals: sourceEventId } },
+    req,
+  })
+  if (source.totalDocs === 0) return Response.json({ error: 'not-found' }, { status: 404 })
+
+  try {
+    await initTransaction(req)
+    const event = await cloneEvent({ req, sourceEventId, name: name.trim(), slug })
+    await commitTransaction(req)
+    return Response.json({ id: event.id, slug: event.slug }, { status: 201 })
+  } catch (error) {
+    await killTransaction(req)
+    req.payload.logger.error({ err: error, msg: 'Event clone failed' })
+    return Response.json({ error: 'clone-failed' }, { status: 500 })
+  }
+}

@@ -26,6 +26,7 @@ import { ImportListMenuItem as ImportListMenuItem_cdf7e044479f899a31f804427d568b
 import { ImportButtonServer as ImportButtonServer_c7908999f5d994e38b89c19d3b5e7043 } from 'payloadcms-json-importer/rsc'
 import { ResultsField as ResultsField_1e8f756401df8608894d345a31bdaa7d } from '../../../fields/ResultsField/ResultsField'
 import { GradeSelectField as GradeSelectField_e5ac3562a03fa55731feac14e8dbd97c } from '../../../fields/GradesField/GradeSelectField'
+import { CloneEventButton as CloneEventButton_c29a9df290c4d86149f320a0076f9f28 } from '@/components/Admin/CloneEventButton'
 import { WatchTenantCollection as WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a } from '@payloadcms/plugin-multi-tenant/client'
 import { PointsSystemField as PointsSystemField_f859e1d54116cc8132ee6b61282c4169 } from '../../../fields/PointsSystemField/PointsSystemField'
 import { FormatField as FormatField_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
@@ -81,6 +82,7 @@ export const importMap = {
   "payloadcms-json-importer/rsc#ImportButtonServer": ImportButtonServer_c7908999f5d994e38b89c19d3b5e7043,
   "/fields/ResultsField/ResultsField#ResultsField": ResultsField_1e8f756401df8608894d345a31bdaa7d,
   "/fields/GradesField/GradeSelectField#GradeSelectField": GradeSelectField_e5ac3562a03fa55731feac14e8dbd97c,
+  "@/components/Admin/CloneEventButton#CloneEventButton": CloneEventButton_c29a9df290c4d86149f320a0076f9f28,
   "@payloadcms/plugin-multi-tenant/client#WatchTenantCollection": WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a,
   "/fields/PointsSystemField/PointsSystemField#PointsSystemField": PointsSystemField_f859e1d54116cc8132ee6b61282c4169,
   "@payloadcms/plugin-import-export/rsc#FormatField": FormatField_cdf7e044479f899a31f804427d568b36,

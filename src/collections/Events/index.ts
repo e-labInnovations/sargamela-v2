@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
 
+import { cloneEventHandler } from './endpoints/clone'
 import { ensureSingleActive } from './hooks/ensureSingleActive'
 import { normalizeDomains } from './hooks/normalizeDomains'
 import { preventDeleteWithData } from './hooks/preventDeleteWithData'
@@ -25,12 +26,23 @@ export const Events: CollectionConfig<'events'> = {
     update: authenticated,
   },
   timestamps: true,
+  endpoints: [{ path: '/:id/clone', method: 'post', handler: cloneEventHandler }],
   hooks: {
     beforeValidate: [normalizeDomains],
     afterChange: [ensureSingleActive],
     beforeDelete: [preventDeleteWithData],
   },
   fields: [
+    {
+      name: 'cloneEvent',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        components: {
+          Field: '@/components/Admin/CloneEventButton#CloneEventButton',
+        },
+      },
+    },
     {
       name: 'name',
       type: 'text',
