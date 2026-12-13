@@ -3,11 +3,11 @@ import type { Metadata } from 'next'
 import type { Media, Page, Config } from '../payload-types'
 
 import { mergeOpenGraph } from './mergeOpenGraph'
-import { getServerSideURL } from './getURL'
 
-const getImageURL = (image?: Media | Config['db']['defaultIDType'] | null) => {
-  const serverUrl = getServerSideURL()
-
+const getImageURL = (
+  image: Media | Config['db']['defaultIDType'] | null | undefined,
+  serverUrl: string,
+) => {
   let url = serverUrl + '/og-image.webp'
 
   if (image && typeof image === 'object' && 'url' in image) {
@@ -19,10 +19,13 @@ const getImageURL = (image?: Media | Config['db']['defaultIDType'] | null) => {
   return url
 }
 
-export const generateMeta = async (args: { doc: Partial<Page> | null }): Promise<Metadata> => {
-  const { doc } = args
+export const generateMeta = async (args: {
+  doc: Partial<Page> | null
+  baseUrl: string
+}): Promise<Metadata> => {
+  const { doc, baseUrl } = args
 
-  const ogImage = getImageURL(doc?.meta?.image)
+  const ogImage = getImageURL(doc?.meta?.image, baseUrl)
 
   const title = doc?.meta?.title ? doc?.meta?.title + ' | Madrasa Sargamela' : 'Madrasa Sargamela'
 

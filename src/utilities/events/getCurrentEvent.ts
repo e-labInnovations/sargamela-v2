@@ -2,6 +2,8 @@ import type { Payload } from 'payload'
 
 import type { Event } from '@/payload-types'
 
+import { getRequestHost } from './forwardedHeaders'
+import { getActiveEvent, getEventsWithDomains } from './getEventsCache'
 import { matchEventByHost } from './matchEventByHost'
 
 export const EVENT_PREVIEW_COOKIE = 'sargamela-event-preview'
@@ -49,26 +51,13 @@ export const getCurrentEvent = async ({
     }
   }
 
-  const host = headers.get('x-forwarded-host') ?? headers.get('host')
+  const host = getRequestHost(headers)
   if (host) {
-    const { docs: withDomains } = await payload.find({
-      collection: 'events',
-      where: { 'domains.domain': { exists: true } },
-      limit: 0,
-      depth: 0,
-      pagination: false,
-    })
+    const withDomains = await getEventsWithDomains(payload)
     const matchedId = matchEventByHost(host, withDomains)
     const matched = withDomains.find((event) => event.id === matchedId)
     if (matched) return matched
   }
 
-  const { docs: active } = await payload.find({
-    collection: 'events',
-    where: { isActive: { equals: true } },
-    limit: 1,
-    depth: 0,
-    pagination: false,
-  })
-  return active[0] ?? null
+  return getActiveEvent(payload)
 }

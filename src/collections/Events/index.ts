@@ -7,6 +7,7 @@ import { cloneEventHandler } from './endpoints/clone'
 import { ensureSingleActive } from './hooks/ensureSingleActive'
 import { normalizeDomains } from './hooks/normalizeDomains'
 import { preventDeleteWithData } from './hooks/preventDeleteWithData'
+import { revalidateEventsAfterChange, revalidateEventsAfterDelete } from './hooks/revalidateEvents'
 
 /**
  * Tenant collection: one document per Sargamela event.
@@ -29,7 +30,8 @@ export const Events: CollectionConfig<'events'> = {
   endpoints: [{ path: '/:id/clone', method: 'post', handler: cloneEventHandler }],
   hooks: {
     beforeValidate: [normalizeDomains],
-    afterChange: [ensureSingleActive],
+    afterChange: [ensureSingleActive, revalidateEventsAfterChange],
+    afterDelete: [revalidateEventsAfterDelete],
     beforeDelete: [preventDeleteWithData],
   },
   fields: [

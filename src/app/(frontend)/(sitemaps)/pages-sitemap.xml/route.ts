@@ -5,16 +5,14 @@ import { unstable_cache } from 'next/cache'
 
 import type { Event } from '@/payload-types'
 import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { getRequestURL } from '@/utilities/getRequestURL'
 
-/** Sitemap of one event's published pages; the cache is keyed per event. */
-const getPagesSitemap = (eventId: Event['id']) =>
+/** Sitemap of one event's published pages on one host; the cache is keyed per event and host. */
+const getPagesSitemap = (eventId: Event['id'], siteUrl: string) =>
   unstable_cache(
     async () => {
       const payload = await getPayload({ config })
-      const SITE_URL =
-        process.env.NEXT_PUBLIC_SERVER_URL ||
-        process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-        'https://example.com'
+      const SITE_URL = siteUrl
 
       const results = await payload.find({
         collection: 'pages',
@@ -58,7 +56,7 @@ const getPagesSitemap = (eventId: Event['id']) =>
 
       return [...defaultSitemap, ...sitemap]
     },
-    ['pages-sitemap', String(eventId)],
+    ['pages-sitemap', String(eventId), siteUrl],
     {
       tags: ['pages-sitemap'],
     },
@@ -70,7 +68,7 @@ export async function GET(request: Request) {
   // No current event: an empty sitemap rather than another event's pages.
   if (!event) return getServerSideSitemap([])
 
-  const sitemap = await getPagesSitemap(event.id)()
+  const sitemap = await getPagesSitemap(event.id, await getRequestURL(request.headers, payload))()
 
   return getServerSideSitemap(sitemap)
 }

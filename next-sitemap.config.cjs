@@ -1,3 +1,6 @@
+// Build-time only: next-sitemap runs once at build and can know a single host (siteUrl from env),
+// so robots.txt and the static sitemap index point at it. The per-event page sitemap is served
+// per request by src/app/(frontend)/(sitemaps)/pages-sitemap.xml/route.ts using the request host.
 const SITE_URL =
   process.env.NEXT_PUBLIC_SERVER_URL ||
   process.env.VERCEL_PROJECT_PRODUCTION_URL ||

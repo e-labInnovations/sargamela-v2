@@ -10,6 +10,7 @@ import React, { cache } from 'react'
 import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { RenderHero } from '@/heros/RenderHero'
 import { generateMeta } from '@/utilities/generateMeta'
+import { getRequestURL } from '@/utilities/getRequestURL'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import HomePage from '../../../components/FestSite/Home'
@@ -112,7 +113,7 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
     }
   }
 
-  return generateMeta({ doc: page })
+  return generateMeta({ doc: page, baseUrl: await getRequestURL(await headers()) })
 }
 
 /** The event the current request shows (preview cookie, host or active event). */

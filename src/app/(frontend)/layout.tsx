@@ -13,7 +13,7 @@ import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { draftMode, headers } from 'next/headers'
 
 import './globals.css'
-import { getServerSideURL } from '@/utilities/getURL'
+import { getRequestURL } from '@/utilities/getRequestURL'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
@@ -135,26 +135,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSEOData()
+  const baseUrl = await getRequestURL(await headers())
 
   if (!seo) {
     return {
-      metadataBase: new URL(getServerSideURL()),
+      metadataBase: new URL(baseUrl),
       title: 'Sargamela',
-      openGraph: mergeOpenGraph({ images: [{ url: `${getServerSideURL()}/og-image.webp` }] }),
+      openGraph: mergeOpenGraph({ images: [{ url: `${baseUrl}/og-image.webp` }] }),
     }
   }
 
   // Get OG image URL - prefer the og-optimized size
-  let ogImage = `${getServerSideURL()}/og-image.webp`
+  let ogImage = `${baseUrl}/og-image.webp`
   if (seo.ogImage && typeof seo.ogImage === 'object') {
     const ogImageObj = seo.ogImage as MediaType
     // Use the og-optimized size if available, otherwise use the original
     const imageUrl = ogImageObj.sizes?.og?.url || ogImageObj.url
-    if (imageUrl) ogImage = getMediaUrl(imageUrl)
+    if (imageUrl) ogImage = /^https?:\/\//.test(imageUrl) ? imageUrl : `${baseUrl}${imageUrl}`
   }
 
   return {
-    metadataBase: new URL(seo.siteUrl || getServerSideURL()),
+    metadataBase: new URL(baseUrl),
     title: {
       default: seo.siteName,
       template: `%s | ${seo.siteName}`,
@@ -164,7 +165,7 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: mergeOpenGraph({
       title: seo.ogTitle || seo.siteName,
       description: seo.ogDescription || seo.siteDescription,
-      url: seo.siteUrl || getServerSideURL(),
+      url: baseUrl,
       images: [
         {
           url: ogImage,
