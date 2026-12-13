@@ -298,6 +298,10 @@ Before deploying your app, you need to:
 
 You can also deploy your app manually, check out the [deployment documentation](https://payloadcms.com/docs/production/deployment) for full details.
 
+## Testing
+
+Integration tests (`pnpm test:int`) run against an isolated Postgres database, never the app database in `.env`. By default they use `postgresql://postgres:password@127.0.0.1:5432/sargamela_test`; override with `TEST_DATABASE_URL`. Create it once with `createdb sargamela_test`. `vitest.setup.ts` refuses to run against a database named `sargamela_v2` or `sargamela`.
+
 ## Questions
 
 If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
