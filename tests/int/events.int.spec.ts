@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestEvent, deleteTestEvent, uniqueSlug } from './helpers/events'
 
 let payload: Payload
-const createdEventIds: number[] = []
+const createdEventIds: string[] = []
 
 describe('events (tenants)', () => {
   beforeAll(async () => {
@@ -23,6 +23,17 @@ describe('events (tenants)', () => {
     for (const id of createdEventIds) {
       await deleteTestEvent(payload, id)
     }
+  })
+
+  it('ids are uuids', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('uuid') })
+    createdEventIds.push(event.id)
+    const participant = await payload.create({
+      collection: 'participants',
+      data: { name: 'Uuid Person', tenant: event.id },
+    })
+    expect(event.id).toMatch(/^[0-9a-f-]{36}$/)
+    expect(participant.id).toMatch(/^[0-9a-f-]{36}$/)
   })
 
   it('only one event stays active', async () => {

@@ -119,7 +119,7 @@ export interface Config {
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
   };
   db: {
-    defaultIDType: number;
+    defaultIDType: string;
   };
   fallbackLocale: null;
   globals: {
@@ -171,8 +171,8 @@ export interface UserAuthOperations {
  * via the `definition` "pages".
  */
 export interface Page {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   title: string;
   hero: {
     type: 'none' | 'highImpact' | 'mediumImpact' | 'lowImpact';
@@ -198,7 +198,7 @@ export interface Page {
             newTab?: boolean | null;
             reference?: {
               relationTo: 'pages';
-              value: number | Page;
+              value: string | Page;
             } | null;
             url?: string | null;
             label: string;
@@ -210,7 +210,7 @@ export interface Page {
           id?: string | null;
         }[]
       | null;
-    media?: (number | null) | Media;
+    media?: (string | null) | Media;
   };
   layout: (CallToActionBlock | ContentBlock | MediaBlock | ArchiveBlock | FormBlock)[];
   meta?: {
@@ -218,7 +218,7 @@ export interface Page {
     /**
      * Maximum upload file size: 12MB. Recommended file size for images is <500KB.
      */
-    image?: (number | null) | Media;
+    image?: (string | null) | Media;
     description?: string | null;
   };
   publishedAt?: string | null;
@@ -236,7 +236,7 @@ export interface Page {
  * via the `definition` "events".
  */
 export interface Event {
-  id: number;
+  id: string;
   /**
    * Display name of the event, e.g. "Sargamela 2026-27"
    */
@@ -270,7 +270,7 @@ export interface Event {
  * via the `definition` "media".
  */
 export interface Media {
-  id: number;
+  id: string;
   alt?: string | null;
   caption?: {
     root: {
@@ -287,7 +287,7 @@ export interface Media {
     };
     [k: string]: unknown;
   } | null;
-  folder?: (number | null) | FolderInterface;
+  folder?: (string | null) | FolderInterface;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -363,18 +363,18 @@ export interface Media {
  * via the `definition` "payload-folders".
  */
 export interface FolderInterface {
-  id: number;
+  id: string;
   name: string;
-  folder?: (number | null) | FolderInterface;
+  folder?: (string | null) | FolderInterface;
   documentsAndFolders?: {
     docs?: (
       | {
           relationTo?: 'payload-folders';
-          value: number | FolderInterface;
+          value: string | FolderInterface;
         }
       | {
           relationTo?: 'media';
-          value: number | Media;
+          value: string | Media;
         }
     )[];
     hasNextPage?: boolean;
@@ -411,7 +411,7 @@ export interface CallToActionBlock {
           newTab?: boolean | null;
           reference?: {
             relationTo: 'pages';
-            value: number | Page;
+            value: string | Page;
           } | null;
           url?: string | null;
           label: string;
@@ -456,7 +456,7 @@ export interface ContentBlock {
           newTab?: boolean | null;
           reference?: {
             relationTo: 'pages';
-            value: number | Page;
+            value: string | Page;
           } | null;
           url?: string | null;
           label: string;
@@ -477,7 +477,7 @@ export interface ContentBlock {
  * via the `definition` "MediaBlock".
  */
 export interface MediaBlock {
-  media: number | Media;
+  media: string | Media;
   id?: string | null;
   blockName?: string | null;
   blockType: 'mediaBlock';
@@ -507,7 +507,7 @@ export interface ArchiveBlock {
   selectedDocs?:
     | {
         relationTo: 'competitionItems';
-        value: number | CompetitionItem;
+        value: string | CompetitionItem;
       }[]
     | null;
   id?: string | null;
@@ -521,8 +521,8 @@ export interface ArchiveBlock {
  * via the `definition` "competitionItems".
  */
 export interface CompetitionItem {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   /**
    * The title of the competition item like "ഖുർആൻ പാരായണം"
    */
@@ -530,7 +530,7 @@ export interface CompetitionItem {
   /**
    * The category of the competition item
    */
-  category: number | CompetitionCategory;
+  category: string | CompetitionCategory;
   /**
    * The type of the competition item like "Group Item" or "Individual Item"
    */
@@ -547,15 +547,15 @@ export interface CompetitionItem {
     /**
      * The first place participant of the competition item
      */
-    First?: (number | null) | Participant;
+    First?: (string | null) | Participant;
     /**
      * The second place participant of the competition item
      */
-    Second?: (number | null) | Participant;
+    Second?: (string | null) | Participant;
     /**
      * The third place participant of the competition item
      */
-    Third?: (number | null) | Participant;
+    Third?: (string | null) | Participant;
   };
   /**
    * Assign grades to participants who did not win positions
@@ -565,7 +565,7 @@ export interface CompetitionItem {
         /**
          * The participant who received this grade
          */
-        participant: number | Participant;
+        participant: string | Participant;
         /**
          * Select the grade to award
          */
@@ -581,8 +581,8 @@ export interface CompetitionItem {
  * via the `definition` "competitionCategories".
  */
 export interface CompetitionCategory {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   /**
    * The name of the competition category like "Kids", "Children", "Sub Juniors", "Juniors", "Seniors"
    */
@@ -597,7 +597,7 @@ export interface CompetitionCategory {
    */
   order: number;
   'Competition Items'?: {
-    docs?: (number | CompetitionItem)[];
+    docs?: (string | CompetitionItem)[];
     hasNextPage?: boolean;
     totalDocs?: number;
   };
@@ -609,8 +609,8 @@ export interface CompetitionCategory {
  * via the `definition` "participants".
  */
 export interface Participant {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   /**
    * The name of the participant like "തിരുത്തിയാട്"
    */
@@ -631,7 +631,7 @@ export interface Participant {
  * via the `definition` "FormBlock".
  */
 export interface FormBlock {
-  form: number | Form;
+  form: string | Form;
   enableIntro?: boolean | null;
   introContent?: {
     root: {
@@ -657,7 +657,7 @@ export interface FormBlock {
  * via the `definition` "forms".
  */
 export interface Form {
-  id: number;
+  id: string;
   title: string;
   fields?:
     | (
@@ -822,7 +822,7 @@ export interface Form {
  * via the `definition` "users".
  */
 export interface User {
-  id: number;
+  id: string;
   name?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -849,8 +849,8 @@ export interface User {
  * via the `definition` "eventSettings".
  */
 export interface EventSetting {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   /**
    * The name of the fest displayed throughout the site
    */
@@ -895,15 +895,15 @@ export interface EventSetting {
   /**
    * The main logo for the fest
    */
-  festLogo?: (number | null) | Media;
+  festLogo?: (string | null) | Media;
   /**
    * Organization logo (e.g., KNM Education Board)
    */
-  organizationLogo?: (number | null) | Media;
+  organizationLogo?: (string | null) | Media;
   /**
    * Banner image for the fest
    */
-  festBanner?: (number | null) | Media;
+  festBanner?: (string | null) | Media;
   /**
    * Configure the intro slide that appears at the start of live display
    */
@@ -945,7 +945,7 @@ export interface EventSetting {
   /**
    * Advertisement image to display during transitions
    */
-  adImageUrl?: (number | null) | Media;
+  adImageUrl?: (string | null) | Media;
   pointsSystem: {
     firstPlace: {
       /**
@@ -1028,7 +1028,7 @@ export interface EventSetting {
   programFiles?:
     | {
         title: string;
-        file: number | Media;
+        file: string | Media;
         id?: string | null;
       }[]
     | null;
@@ -1040,8 +1040,8 @@ export interface EventSetting {
  * via the `definition` "eventSeo".
  */
 export interface EventSeo {
-  id: number;
-  tenant?: (number | null) | Event;
+  id: string;
+  tenant?: (string | null) | Event;
   /**
    * The name of your site (used in title tags and meta tags)
    */
@@ -1061,19 +1061,19 @@ export interface EventSeo {
   /**
    * Favicon for the site (32x32 or 16x16 .ico file). This will override the default favicon.
    */
-  favicon?: (number | null) | Media;
+  favicon?: (string | null) | Media;
   /**
    * SVG version of favicon for modern browsers (optional)
    */
-  faviconSvg?: (number | null) | Media;
+  faviconSvg?: (string | null) | Media;
   /**
    * Default Open Graph image for social media sharing (recommended: 1200x630px)
    */
-  ogImage: number | Media;
+  ogImage: string | Media;
   /**
    * Apple touch icon for iOS devices (recommended: 180x180px)
    */
-  appleTouchIcon?: (number | null) | Media;
+  appleTouchIcon?: (string | null) | Media;
   /**
    * Open Graph title (leave empty to use site name). Used when sharing on Facebook, LinkedIn, etc.
    */
@@ -1118,7 +1118,7 @@ export interface EventSeo {
  * via the `definition` "redirects".
  */
 export interface Redirect {
-  id: number;
+  id: string;
   /**
    * You will need to rebuild the website when changing this field.
    */
@@ -1127,7 +1127,7 @@ export interface Redirect {
     type?: ('reference' | 'custom') | null;
     reference?: {
       relationTo: 'pages';
-      value: number | Page;
+      value: string | Page;
     } | null;
     url?: string | null;
   };
@@ -1139,8 +1139,8 @@ export interface Redirect {
  * via the `definition` "form-submissions".
  */
 export interface FormSubmission {
-  id: number;
-  form: number | Form;
+  id: string;
+  form: string | Form;
   submissionData?:
     | {
         field: string;
@@ -1156,7 +1156,7 @@ export interface FormSubmission {
  * via the `definition` "exports".
  */
 export interface Export {
-  id: number;
+  id: string;
   name?: string | null;
   format: 'csv' | 'json';
   limit?: number | null;
@@ -1193,7 +1193,7 @@ export interface Export {
  * via the `definition` "imports".
  */
 export interface Import {
-  id: number;
+  id: string;
   collectionSlug: string;
   importMode?: ('create' | 'update' | 'upsert') | null;
   matchField?: string | null;
@@ -1230,7 +1230,7 @@ export interface Import {
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: number;
+  id: string;
   key: string;
   data:
     | {
@@ -1247,7 +1247,7 @@ export interface PayloadKv {
  * via the `definition` "payload-jobs".
  */
 export interface PayloadJob {
-  id: number;
+  id: string;
   /**
    * Input data provided to the job
    */
@@ -1339,64 +1339,64 @@ export interface PayloadJob {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: number;
+  id: string;
   document?:
     | ({
         relationTo: 'pages';
-        value: number | Page;
+        value: string | Page;
       } | null)
     | ({
         relationTo: 'media';
-        value: number | Media;
+        value: string | Media;
       } | null)
     | ({
         relationTo: 'users';
-        value: number | User;
+        value: string | User;
       } | null)
     | ({
         relationTo: 'participants';
-        value: number | Participant;
+        value: string | Participant;
       } | null)
     | ({
         relationTo: 'competitionCategories';
-        value: number | CompetitionCategory;
+        value: string | CompetitionCategory;
       } | null)
     | ({
         relationTo: 'competitionItems';
-        value: number | CompetitionItem;
+        value: string | CompetitionItem;
       } | null)
     | ({
         relationTo: 'events';
-        value: number | Event;
+        value: string | Event;
       } | null)
     | ({
         relationTo: 'eventSettings';
-        value: number | EventSetting;
+        value: string | EventSetting;
       } | null)
     | ({
         relationTo: 'eventSeo';
-        value: number | EventSeo;
+        value: string | EventSeo;
       } | null)
     | ({
         relationTo: 'redirects';
-        value: number | Redirect;
+        value: string | Redirect;
       } | null)
     | ({
         relationTo: 'forms';
-        value: number | Form;
+        value: string | Form;
       } | null)
     | ({
         relationTo: 'form-submissions';
-        value: number | FormSubmission;
+        value: string | FormSubmission;
       } | null)
     | ({
         relationTo: 'payload-folders';
-        value: number | FolderInterface;
+        value: string | FolderInterface;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -1406,10 +1406,10 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: number;
+  id: string;
   user: {
     relationTo: 'users';
-    value: number | User;
+    value: string | User;
   };
   key?: string | null;
   value?:
@@ -1429,7 +1429,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: number;
+  id: string;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -2194,7 +2194,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
  * via the `definition` "settings".
  */
 export interface Setting {
-  id: number;
+  id: string;
   /**
    * The name of the fest displayed throughout the site
    */
@@ -2239,15 +2239,15 @@ export interface Setting {
   /**
    * The main logo for the fest
    */
-  festLogo?: (number | null) | Media;
+  festLogo?: (string | null) | Media;
   /**
    * Organization logo (e.g., KNM Education Board)
    */
-  organizationLogo?: (number | null) | Media;
+  organizationLogo?: (string | null) | Media;
   /**
    * Banner image for the fest
    */
-  festBanner?: (number | null) | Media;
+  festBanner?: (string | null) | Media;
   /**
    * Configure the intro slide that appears at the start of live display
    */
@@ -2289,7 +2289,7 @@ export interface Setting {
   /**
    * Advertisement image to display during transitions
    */
-  adImageUrl?: (number | null) | Media;
+  adImageUrl?: (string | null) | Media;
   pointsSystem: {
     firstPlace: {
       /**
@@ -2372,7 +2372,7 @@ export interface Setting {
   programFiles?:
     | {
         title: string;
-        file: number | Media;
+        file: string | Media;
         id?: string | null;
       }[]
     | null;
@@ -2384,7 +2384,7 @@ export interface Setting {
  * via the `definition` "seo".
  */
 export interface Seo {
-  id: number;
+  id: string;
   /**
    * The name of your site (used in title tags and meta tags)
    */
@@ -2404,19 +2404,19 @@ export interface Seo {
   /**
    * Favicon for the site (32x32 or 16x16 .ico file). This will override the default favicon.
    */
-  favicon?: (number | null) | Media;
+  favicon?: (string | null) | Media;
   /**
    * SVG version of favicon for modern browsers (optional)
    */
-  faviconSvg?: (number | null) | Media;
+  faviconSvg?: (string | null) | Media;
   /**
    * Default Open Graph image for social media sharing (recommended: 1200x630px)
    */
-  ogImage: number | Media;
+  ogImage: string | Media;
   /**
    * Apple touch icon for iOS devices (recommended: 180x180px)
    */
-  appleTouchIcon?: (number | null) | Media;
+  appleTouchIcon?: (string | null) | Media;
   /**
    * Open Graph title (leave empty to use site name). Used when sharing on Facebook, LinkedIn, etc.
    */
@@ -2664,12 +2664,12 @@ export interface TaskSchedulePublish {
     locale?: string | null;
     doc?: {
       relationTo: 'pages';
-      value: number | Page;
+      value: string | Page;
     } | null;
     global?: string | null;
     user?: {
       relationTo: 'users';
-      value: number | User;
+      value: string | User;
     } | null;
   };
   output?: unknown;

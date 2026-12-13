@@ -6,12 +6,9 @@ import { Payload } from 'payload'
  */
 export async function calculateParticipantPoints(
   payload: Payload,
-  participantId: string | number,
+  participantId: string,
 ): Promise<number> {
   try {
-    // Convert to number for comparison (if it's a numeric ID)
-    const participantIdNum =
-      typeof participantId === 'string' ? parseInt(participantId, 10) : participantId
 
     // Get settings for point system
     const settings = await payload.findGlobal({
@@ -58,15 +55,15 @@ export async function calculateParticipantPoints(
       const secondId = results?.Second
       const thirdId = results?.Third
 
-      if (firstId && (firstId == participantId || firstId == participantIdNum)) {
+      if (firstId === participantId) {
         totalPoints += itemType === 'group' ? firstPlacePoints.group : firstPlacePoints.individual
       }
 
-      if (secondId && (secondId == participantId || secondId == participantIdNum)) {
+      if (secondId === participantId) {
         totalPoints += itemType === 'group' ? secondPlacePoints.group : secondPlacePoints.individual
       }
 
-      if (thirdId && (thirdId == participantId || thirdId == participantIdNum)) {
+      if (thirdId === participantId) {
         totalPoints += itemType === 'group' ? thirdPlacePoints.group : thirdPlacePoints.individual
       }
     })

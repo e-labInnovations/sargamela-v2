@@ -35,7 +35,7 @@ export const createTestEvent = async (
 
 export const seedEventData = async (
   payload: Payload,
-  eventId: number,
+  eventId: string,
   {
     participants,
     categories,
@@ -53,7 +53,7 @@ export const seedEventData = async (
     )
   }
 
-  const categoryIdsByName = new Map<string, number>()
+  const categoryIdsByName = new Map<string, string>()
   const createdCategories = []
   for (const name of categories) {
     const category = await payload.create({
@@ -87,7 +87,7 @@ export const seedEventData = async (
 }
 
 /** Deletes an event and every tenant-scoped document that belongs to it. */
-export const deleteTestEvent = async (payload: Payload, eventId: number): Promise<void> => {
+export const deleteTestEvent = async (payload: Payload, eventId: string): Promise<void> => {
   const scoped = [
     'competitionItems',
     'competitionCategories',

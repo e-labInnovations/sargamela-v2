@@ -11,7 +11,7 @@ import type { ParticipantBreakdown, PivotTableData, PointsSystem } from './commo
  * Base Participant from API (without score)
  */
 export interface ApiParticipant {
-  id: number | string
+  id: string
   name: string
   shortCode: string
   active: boolean

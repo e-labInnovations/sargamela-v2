@@ -39,7 +39,7 @@ export interface GradeBreakdown {
  * Complete points breakdown for a participant
  */
 export interface ParticipantPointsBreakdown {
-  participantId: string | number
+  participantId: string
   totalPoints: number
 
   // Position-based points
@@ -85,12 +85,9 @@ export interface ParticipantPointsBreakdown {
  */
 export async function calculateParticipantPoints(
   payload: Payload,
-  participantId: string | number,
+  participantId: string,
 ): Promise<ParticipantPointsBreakdown> {
   try {
-    // Convert to number for comparison (if it's a numeric ID)
-    const participantIdNum =
-      typeof participantId === 'string' ? parseInt(participantId, 10) : participantId
 
     // Get settings for point system
     const settings = await payload.findGlobal({
@@ -164,7 +161,7 @@ export async function calculateParticipantPoints(
       const thirdId = results?.Third
 
       // Check positions
-      if (firstId && (firstId == participantId || firstId == participantIdNum)) {
+      if (firstId === participantId) {
         firstPlace.count++
         firstPlace.byType[itemType]++
 
@@ -172,7 +169,7 @@ export async function calculateParticipantPoints(
         firstPlace.points[itemType] += points
         firstPlace.points.total += points
         totalPositionPoints += points
-      } else if (secondId && (secondId == participantId || secondId == participantIdNum)) {
+      } else if (secondId === participantId) {
         secondPlace.count++
         secondPlace.byType[itemType]++
 
@@ -180,7 +177,7 @@ export async function calculateParticipantPoints(
         secondPlace.points[itemType] += points
         secondPlace.points.total += points
         totalPositionPoints += points
-      } else if (thirdId && (thirdId == participantId || thirdId == participantIdNum)) {
+      } else if (thirdId === participantId) {
         thirdPlace.count++
         thirdPlace.byType[itemType]++
 
@@ -200,7 +197,7 @@ export async function calculateParticipantPoints(
           if (
             gradeKey &&
             gradeParticipantId &&
-            (gradeParticipantId == participantId || gradeParticipantId == participantIdNum)
+            gradeParticipantId === participantId
           ) {
             // Find the grade config
             const gradeConfig = gradeSystem.find((g: any) => g.key === gradeKey)
@@ -318,7 +315,7 @@ export async function calculateParticipantPoints(
  */
 export async function getParticipantTotalPoints(
   payload: Payload,
-  participantId: string | number,
+  participantId: string,
 ): Promise<number> {
   const breakdown = await calculateParticipantPoints(payload, participantId)
   return breakdown.totalPoints

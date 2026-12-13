@@ -99,7 +99,7 @@ const getScoreboardData = async (payload: Payload) => {
       const isGroup = itemType === 'group'
 
       // Position-based points
-      if (results?.First == participant.id) {
+      if (results?.First === participant.id) {
         firstPlaceCount.total++
         if (isGroup) {
           firstPlaceCount.group++
@@ -110,7 +110,7 @@ const getScoreboardData = async (payload: Payload) => {
         }
       }
 
-      if (results?.Second == participant.id) {
+      if (results?.Second === participant.id) {
         secondPlaceCount.total++
         if (isGroup) {
           secondPlaceCount.group++
@@ -121,7 +121,7 @@ const getScoreboardData = async (payload: Payload) => {
         }
       }
 
-      if (results?.Third == participant.id) {
+      if (results?.Third === participant.id) {
         thirdPlaceCount.total++
         if (isGroup) {
           thirdPlaceCount.group++
@@ -136,7 +136,7 @@ const getScoreboardData = async (payload: Payload) => {
       const grades = (item as any).grade as any
       if (grades && Array.isArray(grades)) {
         grades.forEach((gradeEntry: any) => {
-          if (gradeEntry.participant == participant.id) {
+          if (gradeEntry.participant === participant.id) {
             const gradeKey = gradeEntry.grade
             if (gradeKey && gradeTracking[gradeKey] !== undefined) {
               if (isGroup) {
@@ -280,7 +280,7 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
     // Get all competition items for this category
     const categoryItems = competitionItems.filter((item) => {
       const categoryId = typeof item.category === 'object' ? item.category.id : item.category
-      return categoryId == category.id // Use loose equality
+      return categoryId === category.id
     })
 
     // Build headers (competition item titles)
@@ -303,11 +303,11 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
         const thirdId = typeof results?.Third === 'object' ? results?.Third?.id : results?.Third
 
         // Calculate position points
-        if (firstId == participant.id) {
+        if (firstId === participant.id) {
           itemPoints = itemType === 'group' ? firstPlacePoints.group : firstPlacePoints.individual
-        } else if (secondId == participant.id) {
+        } else if (secondId === participant.id) {
           itemPoints = itemType === 'group' ? secondPlacePoints.group : secondPlacePoints.individual
-        } else if (thirdId == participant.id) {
+        } else if (thirdId === participant.id) {
           itemPoints = itemType === 'group' ? thirdPlacePoints.group : thirdPlacePoints.individual
         }
 
@@ -320,7 +320,7 @@ const getDetailedScoreboardData = async (payload: Payload): Promise<PivotTableDa
                 ? gradeEntry.participant?.id
                 : gradeEntry.participant
 
-            if (gradeParticipantId == participant.id) {
+            if (gradeParticipantId === participant.id) {
               const gradeKey = gradeEntry.grade
               const gradeConfig = gradesConfig.find((g) => g.key === gradeKey)
               if (gradeConfig) {

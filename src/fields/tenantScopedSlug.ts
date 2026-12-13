@@ -3,11 +3,11 @@ import { text } from 'payload/shared'
 
 type SlugFieldArgs = NonNullable<Parameters<typeof slugField>[0]>
 
-const extractID = (value: unknown): number | string | undefined => {
+const extractID = (value: unknown): string | undefined => {
   if (value && typeof value === 'object' && 'id' in value) {
-    return (value as { id: number | string }).id
+    return (value as { id: string }).id
   }
-  return typeof value === 'number' || typeof value === 'string' ? value : undefined
+  return typeof value === 'string' ? value : undefined
 }
 
 /**
