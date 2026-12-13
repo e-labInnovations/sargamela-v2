@@ -180,6 +180,209 @@ Settings** opens it. If anything is off, follow "Roll back".
 The migration's `down` only works while there is a single event (slugs must be unique
 site-wide again). It refuses to run otherwise. In practice, roll back with the backup.
 
+## Subdomains, proxy and TLS
+
+(Menu names below follow aaPanel's current English UI; they can differ slightly between versions.)
+
+Each Sargamela event can have its own hostname (for example `2026.sargamela.elabins.com`).
+One Next/Payload app serves all of them. nginx (managed by aaPanel) terminates TLS and
+forwards every request to the app on `127.0.0.1:3000`, telling it which hostname the visitor
+used. The app then picks the event for each request, in this order:
+
+1. **Preview cookie**, only for a logged-in admin (see "Admin preview" below).
+2. **Request host**: the hostname is matched against the **Domains** of every event.
+3. **The active event** (what the bare/main domain shows, and the fallback for any host that
+   matches no event).
+
+What the app reads (`src/utilities/events/forwardedHeaders.ts`): `X-Forwarded-Host` (first
+entry) before `Host`, and `X-Forwarded-Proto` (first entry). So nginx must **set** these
+headers itself (overwrite, never pass through what the client sent).
+
+Hostnames are normalized before matching: lowercased, port, trailing dot and a leading `www.`
+removed. Links, canonical URLs, OG images and sitemaps use the request host only if it is the
+host of `NEXT_PUBLIC_SERVER_URL` or a Domain saved on an event. Any other host falls back to
+`NEXT_PUBLIC_SERVER_URL`. Set `NEXT_PUBLIC_SERVER_URL` to the main site, e.g.
+`https://sargamela.elabins.com` (no trailing slash).
+
+Nothing in the app uses websockets (only `next dev` hot reload does), so no `Upgrade` /
+`Connection` headers are needed.
+
+### 1. DNS
+
+At your DNS provider add records for the VPS IP:
+
+| Type | Name | Value |
+| --- | --- | --- |
+| A | `sargamela` | VPS IPv4 |
+| A | `*.sargamela` | VPS IPv4 |
+| AAAA | `sargamela` and `*.sargamela` | VPS IPv6 (only if the VPS has one) |
+
+(Adjust the names to your zone: with the zone `elabins.com`, `sargamela` is
+`sargamela.elabins.com` and `*.sargamela` is `*.sargamela.elabins.com`.) The wildcard record
+means a new event subdomain needs no DNS change.
+
+### 2. Create the site in aaPanel
+
+1. **Website** -> **Node project** -> **Add Node project** (this is the same project you
+   already stop/start for deploys). Project path = the repo folder, run command
+   `pnpm start`, port `3000`, with the production `.env` in place.
+2. In the same dialog (or later in the project's **Domain name** tab) add both domains:
+   `sargamela.elabins.com` and `*.sargamela.elabins.com`. aaPanel accepts a wildcard domain in
+   this field. Tick **Map to external** / enable the proxy so aaPanel writes the nginx site
+   file that proxies to `http://127.0.0.1:3000`.
+3. If you use a plain **Reverse proxy** site instead (Website -> Add site -> then the site's
+   **Reverse proxy** tab -> **Add reverse proxy**): target URL `http://127.0.0.1:3000`,
+   sent domain `$host`. Either way, finish with step 4 below to fix the headers.
+
+### 3. Wildcard certificate (DNS-01)
+
+A wildcard certificate (`*.sargamela.elabins.com`) can only be issued with the **DNS-01**
+challenge. HTTP-01 ("File verification" in aaPanel) cannot issue wildcards.
+
+1. Site settings -> **SSL** -> **Let's Encrypt**.
+2. Select **DNS verification** (not "File verification").
+3. Choose the DNS provider (Cloudflare, Route53, DNSPod, ...). Under **DNS API** in aaPanel
+   (Website -> **SSL** -> **DNS API** or the "Configure DNS API" link in that dialog) paste
+   the provider's **API token**. Create the token with permission to edit DNS records for
+   the zone only (for Cloudflare: "Zone / DNS / Edit" on `elabins.com`). If your DNS
+   provider is not in the list, aaPanel offers manual TXT verification: it shows a
+   `_acme-challenge` TXT record to add by hand, but then it cannot auto-renew.
+4. Select both domains `sargamela.elabins.com` and `*.sargamela.elabins.com` (one
+   certificate covers both), then **Apply**.
+5. Turn on **Force HTTPS**. aaPanel renews the certificate by itself about 30 days before it
+   expires; check the **SSL** tab now and then (Let's Encrypt certificates last 90 days).
+
+### 4. nginx config
+
+Site settings -> **Config file** (aaPanel shows the site's nginx `.conf`). aaPanel generates
+most of this for you. What matters is that the three `proxy_set_header` lines below are
+present inside `location /` (the generated reverse-proxy block often lacks the two
+`X-Forwarded-*` ones), and that the redirect and certificate lines exist. A complete example:
+
+```nginx
+# HTTP -> HTTPS (aaPanel adds this when "Force HTTPS" is on)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name sargamela.elabins.com *.sargamela.elabins.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name sargamela.elabins.com *.sargamela.elabins.com;
+
+    # Written by aaPanel when you apply the certificate (paths differ per site)
+    ssl_certificate     /www/server/panel/vhost/cert/sargamela.elabins.com/fullchain.pem;
+    ssl_certificate_key /www/server/panel/vhost/cert/sargamela.elabins.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 50m;   # media uploads in the admin
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+
+        # The app depends on these three. Set them here; never pass through client values.
+        proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Host  $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_http_version 1.1;
+    }
+}
+```
+
+`proxy_set_header` replaces any value the client sent, which is what you want:
+`X-Forwarded-Host` decides which event is shown, and it must be the real hostname. Do not
+use `proxy_set_header X-Forwarded-Host $http_x_forwarded_host;` (that passes the client's
+value through).
+
+Save, then **Reload** nginx from aaPanel (or `nginx -t && nginx -s reload`). Keep any
+`include` lines aaPanel wrote (for example the Let's Encrypt `.well-known` rule); only add
+the missing parts.
+
+If the VPS has other sites on `*.elabins.com`, nginx picks the most specific `server_name`,
+so `*.sargamela.elabins.com` does not clash with e.g. `blog.elabins.com`.
+
+### 5. Add an event subdomain (every year)
+
+1. Admin -> **Events** -> open the event.
+2. In **Domains** add the hostname, e.g. `2026.sargamela.elabins.com`, and **Save**.
+   (A hostname can belong to only one event. Saving a duplicate is rejected.)
+3. Wait up to **60 seconds**. The list of events-with-domains is cached for at most 60 seconds
+   and saving an event refreshes it right away, so it is usually instant, but allow the minute.
+4. Open `https://2026.sargamela.elabins.com/`: it shows that event. DNS and the certificate
+   already cover it (wildcard), so nothing to change on the server.
+
+The main domain `sargamela.elabins.com` has no Domains entry. It shows the **active** event.
+When you switch the active event (tick **Active** on another event; the others are
+deactivated), the main domain moves to it, and the old event stays on its own subdomain.
+
+### 6. Admin preview, per host
+
+Logged-in admins can look at an event that is not live yet. Open
+`https://<host>/next/preview-event?event=<event-slug>` (for example
+`.../next/preview-event?event=sargamela-2027-28`) while logged in to the admin. The app sets
+the `sargamela-event-preview` cookie and redirects to `/`. Use `?clear=1` to reset.
+
+The cookie is **host-scoped**: it only applies on the host where you set it. A preview set on
+`sargamela.elabins.com` does not carry to `2026.sargamela.elabins.com`; set it again on each
+host you want to preview. The cookie is ignored for visitors who are not logged in.
+
+### 7. Local check (before touching the server)
+
+`*.localhost` names resolve to `127.0.0.1` in curl and Chrome, so no `/etc/hosts` edit is
+needed. (If you prefer your own names, add `127.0.0.1 2026.sargamela.test` to `/etc/hosts` and
+use that instead.)
+
+1. Use a scratch database, never a real one. Run the app (`pnpm dev`, or `pnpm build &&
+   pnpm start`) with `DATABASE_URL` pointing at it.
+2. Create two events, each with an **Event Settings** document with a different fest name
+   (e.g. "Alpha" and "Bravo"). Make the first one **Active**. On the second add the Domain
+   `2026.sargamela.localhost` and save.
+3. Check (adjust the port):
+
+   ```bash
+   curl -s http://localhost:3000/ | grep -o 'Alpha'                       # active event
+   curl -s http://2026.sargamela.localhost:3000/ | grep -o 'Bravo'        # second event, by Host
+   curl -s -H 'X-Forwarded-Host: 2026.sargamela.localhost' http://localhost:3000/ | grep -o 'Bravo'
+   # unknown host: falls back to the active event; links use NEXT_PUBLIC_SERVER_URL
+   curl -s -H 'X-Forwarded-Host: unknown.example.com' http://localhost:3000/ | grep -o 'Alpha'
+   curl -s -H 'X-Forwarded-Host: 2026.sargamela.localhost' -H 'X-Forwarded-Proto: https' \
+     http://localhost:3000/ | grep -o '[a-z0-9.:/-]*/og-image.webp' | sort -u
+   # -> https://2026.sargamela.localhost/og-image.webp (the saved domain is used)
+   ```
+
+### 8. Check on the server
+
+```bash
+# which event does each host get?
+curl -sI https://sargamela.elabins.com/ | head -1
+curl -s  https://2026.sargamela.elabins.com/ | grep -o '<title>[^<]*'
+# a spoofed header from outside must not change the event (nginx overwrites it)
+curl -s -H 'X-Forwarded-Host: 2026.sargamela.elabins.com' https://sargamela.elabins.com/ | grep -o '<title>[^<]*'
+#   -> same title as the first command (the active event), not the 2026 event
+curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https://2026.sargamela.elabins.com/
+```
+
+### Troubleshooting
+
+| Symptom | Likely cause and fix |
+| --- | --- |
+| A subdomain shows the **wrong event** (usually the active one) | The hostname is not in that event's **Domains** (typo, or saved on another event), or less than a minute has passed. Check the exact spelling (no `https://`, no path). Then check nginx sends `Host` / `X-Forwarded-Host` as `$host` (`proxy_set_header` lines above). |
+| Every subdomain shows the same event | nginx is not sending the hostname (the app sees `127.0.0.1:3000`). Add the `proxy_set_header Host $host; proxy_set_header X-Forwarded-Host $host;` lines and reload nginx. |
+| **Links, canonical or OG URLs point at the main domain** while browsing a subdomain | The domain is not saved on any event, so the app treats it as unknown and falls back to `NEXT_PUBLIC_SERVER_URL`. Add it to the event's Domains. |
+| Links use `http://` or the browser shows an **endless redirect loop** | `X-Forwarded-Proto` is missing or wrong. Set `proxy_set_header X-Forwarded-Proto $scheme;`. If another proxy/CDN sits in front of nginx and speaks HTTP to it, make sure the redirect rule does not bounce `https` visitors. |
+| Browser warns about the certificate on subdomains | The certificate does not include `*.sargamela.elabins.com`, or it is the HTTP-01 one. Re-issue with DNS verification (step 3). A wildcard covers one level only: `a.b.sargamela.elabins.com` needs its own. |
+| Certificate renewal fails | The DNS API token expired or lost the permission. Update it under **DNS API** in aaPanel and renew. |
+| `2026.sargamela.elabins.com` does not resolve | The wildcard A record is missing, or DNS has not propagated yet (`dig +short 2026.sargamela.elabins.com`). |
+| Preview cookie "does not work" on another subdomain | It is host-scoped. Open `/next/preview-event?event=<slug>` on that host too. |
+| 502 Bad Gateway | The Node project is stopped or not on port 3000. Start it in aaPanel and check `curl -I http://127.0.0.1:3000/` on the VPS. |
+
 ## Later schema changes (developers)
 
 1. Change the collections or globals, then run `pnpm payload migrate:create <name>` and commit the new file in `src/migrations/`.
