@@ -1,5 +1,9 @@
 import { authenticated } from '@/access/authenticated'
 import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import {
+  rejectIfEventLockedBeforeChange,
+  rejectIfEventLockedBeforeDelete,
+} from '@/hooks/rejectIfEventLocked'
 import type { CollectionConfig } from 'payload'
 import { tenantScopedSlugField } from '@/fields/tenantScopedSlug'
 
@@ -22,6 +26,10 @@ export const CompetitionCategories: CollectionConfig<'competitionCategories'> = 
   },
   // Slugs are unique per event (tenant); backs the `tenantScopedSlugField` validator.
   indexes: [{ fields: ['tenant', 'slug'], unique: true }],
+  hooks: {
+    beforeChange: [rejectIfEventLockedBeforeChange],
+    beforeDelete: [rejectIfEventLockedBeforeDelete],
+  },
   timestamps: true,
   fields: [
     {

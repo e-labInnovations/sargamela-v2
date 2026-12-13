@@ -2,6 +2,10 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
+import {
+  rejectIfEventLockedBeforeChange,
+  rejectIfEventLockedBeforeDelete,
+} from '@/hooks/rejectIfEventLocked'
 import { revalidateEventTag } from '@/hooks/revalidateEventTag'
 import { settingsFields } from '@/globals/settingsFields'
 
@@ -27,6 +31,8 @@ export const EventSettings: CollectionConfig<'eventSettings'> = {
     update: authenticated,
   },
   hooks: {
+    beforeChange: [rejectIfEventLockedBeforeChange],
+    beforeDelete: [rejectIfEventLockedBeforeDelete],
     afterChange: [revalidateEventTag('settings')],
   },
   timestamps: true,

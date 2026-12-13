@@ -1,5 +1,9 @@
 import { authenticated } from '@/access/authenticated'
 import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import {
+  rejectIfEventLockedBeforeChange,
+  rejectIfEventLockedBeforeDelete,
+} from '@/hooks/rejectIfEventLocked'
 import type { CollectionConfig } from 'payload'
 
 export const Participants: CollectionConfig<'participants'> = {
@@ -19,6 +23,10 @@ export const Participants: CollectionConfig<'participants'> = {
     name: true,
     shortCode: true,
     active: true,
+  },
+  hooks: {
+    beforeChange: [rejectIfEventLockedBeforeChange],
+    beforeDelete: [rejectIfEventLockedBeforeDelete],
   },
   timestamps: true,
   fields: [

@@ -9,6 +9,10 @@ import { FormBlock } from '../../blocks/Form/config'
 import { MediaBlock } from '../../blocks/MediaBlock/config'
 import { hero } from '@/heros/config'
 import { tenantScopedSlugField } from '@/fields/tenantScopedSlug'
+import {
+  rejectIfEventLockedBeforeChange,
+  rejectIfEventLockedBeforeDelete,
+} from '@/hooks/rejectIfEventLocked'
 import { populatePublishedAt } from '../../hooks/populatePublishedAt'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
@@ -124,7 +128,8 @@ export const Pages: CollectionConfig<'pages'> = {
   ],
   hooks: {
     afterChange: [revalidatePage],
-    beforeChange: [populatePublishedAt],
+    beforeChange: [rejectIfEventLockedBeforeChange, populatePublishedAt],
+    beforeDelete: [rejectIfEventLockedBeforeDelete],
     afterDelete: [revalidateDelete],
   },
   versions: {

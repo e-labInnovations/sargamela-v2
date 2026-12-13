@@ -1,6 +1,10 @@
 import { authenticated } from '@/access/authenticated'
 import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { GradesField } from '@/fields/GradesField'
+import {
+  rejectIfEventLockedBeforeChange,
+  rejectIfEventLockedBeforeDelete,
+} from '@/hooks/rejectIfEventLocked'
 import type { CollectionConfig } from 'payload'
 
 export const CompetitionItems: CollectionConfig<'competitionItems'> = {
@@ -32,6 +36,10 @@ export const CompetitionItems: CollectionConfig<'competitionItems'> = {
     type: true,
     order: true,
     active: true,
+  },
+  hooks: {
+    beforeChange: [rejectIfEventLockedBeforeChange],
+    beforeDelete: [rejectIfEventLockedBeforeDelete],
   },
   timestamps: true,
   fields: [
