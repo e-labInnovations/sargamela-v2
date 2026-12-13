@@ -7,12 +7,21 @@ import type { Event } from '@/payload-types'
 export const EVENTS_CACHE_TAG = 'events'
 
 /**
+ * Safety net: entries expire after this many seconds even if a revalidation raced with the
+ * transaction commit and re-cached pre-commit data.
+ */
+export const EVENTS_CACHE_REVALIDATE_SECONDS = 60
+
+/**
  * `unstable_cache` needs Next's incremental cache, which does not exist in scripts and int
  * tests; there the lookup simply runs uncached.
  */
 const cached = async <T>(keyParts: string[], load: () => Promise<T>): Promise<T> => {
   try {
-    return await unstable_cache(load, keyParts, { tags: [EVENTS_CACHE_TAG] })()
+    return await unstable_cache(load, keyParts, {
+      tags: [EVENTS_CACHE_TAG],
+      revalidate: EVENTS_CACHE_REVALIDATE_SECONDS,
+    })()
   } catch (error) {
     if (error instanceof Error && /incrementalCache/i.test(error.message)) return load()
     throw error
