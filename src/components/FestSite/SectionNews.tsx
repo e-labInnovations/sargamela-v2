@@ -1,10 +1,10 @@
 'use client'
 import { motion } from 'framer-motion'
 import { MobileNews } from './MobileNews'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
 
 interface SectionNewsProps {
-  settings: Setting
+  settings: EventSetting
 }
 
 const SectionNews = ({ settings }: SectionNewsProps) => {

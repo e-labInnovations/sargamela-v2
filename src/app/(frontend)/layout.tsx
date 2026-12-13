@@ -4,20 +4,22 @@ import { cn } from '@/utilities/ui'
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import { Anek_Malayalam, Noto_Sans_Malayalam, Oswald, Roboto_Condensed } from 'next/font/google'
-import React from 'react'
+import React, { cache } from 'react'
 
 import { AdminBar } from '@/components/AdminBar'
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
-import { draftMode } from 'next/headers'
+import { draftMode, headers } from 'next/headers'
 
 import './globals.css'
 import { getServerSideURL } from '@/utilities/getURL'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
-import type { Media as MediaType } from '@/payload-types'
+import type { EventSeo, Media as MediaType } from '@/payload-types'
+import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { EventSeoMissingError, getCachedEventSeo } from '@/utilities/events/getEventSettings'
 
 // Configure Google Fonts
 const oswald = Oswald({
@@ -46,14 +48,21 @@ const notoSansMalayalam = Noto_Sans_Malayalam({
   display: 'swap',
 })
 
-async function getSEOData() {
+/**
+ * SEO document of the current event, or null when there is no current event / the event has
+ * no SEO document (the page then renders the no-event message). Deduped per request.
+ */
+const getSEOData = cache(async (): Promise<EventSeo | null> => {
   const payload = await getPayload({ config: configPromise })
-  const seo = await payload.findGlobal({
-    slug: 'seo',
-    draft: false,
-  })
-  return seo
-}
+  const event = await getCurrentEvent({ payload, headers: await headers() })
+  if (!event) return null
+  try {
+    return await getCachedEventSeo(event.id, 1)()
+  } catch (error) {
+    if (error instanceof EventSeoMissingError) return null
+    throw error
+  }
+})
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { isEnabled } = await draftMode()
@@ -75,7 +84,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <InitTheme />
         {/* Favicon */}
-        {seo.favicon ? (
+        {seo?.favicon ? (
           <link
             href={getMediaUrl((seo.favicon as MediaType).url)}
             rel="icon"
@@ -84,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         ) : (
           <link href="/favicon.ico" rel="icon" sizes="32x32" />
         )}
-        {seo.faviconSvg && (
+        {seo?.faviconSvg && (
           <link
             href={getMediaUrl((seo.faviconSvg as MediaType).url)}
             rel="icon"
@@ -92,21 +101,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           />
         )}
         {/* Apple Touch Icon */}
-        {seo.appleTouchIcon ? (
+        {seo?.appleTouchIcon ? (
           <link rel="apple-touch-icon" href={getMediaUrl((seo.appleTouchIcon as MediaType).url)} />
         ) : (
           <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         )}
         {/* Theme Color */}
-        {seo.themeColor && <meta name="theme-color" content={seo.themeColor} />}
+        {seo?.themeColor && <meta name="theme-color" content={seo.themeColor} />}
         {/* Google Site Verification */}
-        {seo.googleSiteVerification && (
+        {seo?.googleSiteVerification && (
           <meta name="google-site-verification" content={seo.googleSiteVerification} />
         )}
         {/* Keywords */}
-        {seo.siteKeywords && <meta name="keywords" content={seo.siteKeywords} />}
+        {seo?.siteKeywords && <meta name="keywords" content={seo.siteKeywords} />}
         {/* Custom Head Scripts */}
-        {seo.customHeadScripts && (
+        {seo?.customHeadScripts && (
           <div dangerouslySetInnerHTML={{ __html: seo.customHeadScripts }} />
         )}
       </head>
@@ -127,13 +136,21 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 export async function generateMetadata(): Promise<Metadata> {
   const seo = await getSEOData()
 
+  if (!seo) {
+    return {
+      metadataBase: new URL(getServerSideURL()),
+      title: 'Sargamela',
+      openGraph: mergeOpenGraph({ images: [{ url: `${getServerSideURL()}/og-image.webp` }] }),
+    }
+  }
+
   // Get OG image URL - prefer the og-optimized size
   let ogImage = `${getServerSideURL()}/og-image.webp`
   if (seo.ogImage && typeof seo.ogImage === 'object') {
     const ogImageObj = seo.ogImage as MediaType
     // Use the og-optimized size if available, otherwise use the original
     const imageUrl = ogImageObj.sizes?.og?.url || ogImageObj.url
-    ogImage = getMediaUrl(imageUrl)
+    if (imageUrl) ogImage = getMediaUrl(imageUrl)
   }
 
   return {

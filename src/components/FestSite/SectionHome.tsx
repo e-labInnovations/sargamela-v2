@@ -5,12 +5,12 @@ import { Trophy, Table, Radio, FileText, Download } from 'lucide-react'
 import { MobileNews } from './MobileNews'
 import { Participant } from '@/app/(frontend)/types'
 import { cn } from '@/utilities/ui'
-import { Media as MediaType, Setting } from '@/payload-types'
+import { Media as MediaType, EventSetting } from '@/payload-types'
 import { Media } from '../Media'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
 
 interface SectionHomeProps {
-  settings: Setting
+  settings: EventSetting
   participants: Participant[]
   categories: any[]
 }

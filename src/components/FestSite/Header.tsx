@@ -1,10 +1,10 @@
 import { Menu, X, RefreshCw } from 'lucide-react'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
 import { cn } from '@/utilities/ui'
 import { Media } from '../Media'
 
 interface HeaderProps {
-  settings: Setting
+  settings: EventSetting
   setMobileMenuOpen: (open: boolean) => void
   mobileMenuOpen: boolean
   secondsRemaining?: number

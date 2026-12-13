@@ -4,6 +4,10 @@ import type { Page } from '@/payload-types'
 import { getCachedDocument } from '@/utilities/getDocument'
 import { getCachedRedirects } from '@/utilities/getRedirects'
 import { notFound, redirect } from 'next/navigation'
+import { headers } from 'next/headers'
+import { getPayload } from 'payload'
+import configPromise from '@payload-config'
+import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
 
 interface Props {
   disableNotFound?: boolean
@@ -27,7 +31,14 @@ export const PayloadRedirects: React.FC<Props> = async ({ disableNotFound, url }
       const collection = redirectItem.to?.reference?.relationTo
       const id = redirectItem.to?.reference?.value
 
-      const document = (await getCachedDocument(collection, id)()) as Page
+      // Pages belong to an event: look the target up within the current event only.
+      const payload = await getPayload({ config: configPromise })
+      const event = await getCurrentEvent({ payload, headers: await headers() })
+      const document = (await getCachedDocument(
+        collection,
+        id,
+        collection === 'pages' ? event?.id : undefined,
+      )()) as Page
       redirectUrl = `${redirectItem.to?.reference?.relationTo !== 'pages' ? `/${redirectItem.to?.reference?.relationTo}` : ''}/${
         document?.slug
       }`

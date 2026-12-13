@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { fetchFestJson, retryUnlessNoEvent } from '@/utilities/events/fetchFestJson'
 import type { FullDetailsResponse, ApiParticipantWithScore } from '@/types/api'
 import type { Participant, PivotTableData, GeneralData, PointsSystem } from '@/types/common'
 
@@ -12,11 +13,7 @@ export const festQueryKeys = {
  * Fetch full fest data from the API
  */
 const fetchFestData = async (): Promise<FullDetailsResponse> => {
-  const response = await fetch('/api/fest/detailed')
-  if (!response.ok) {
-    throw new Error(`Failed to fetch fest data: ${response.statusText}`)
-  }
-  return response.json()
+  return fetchFestJson<FullDetailsResponse>('/api/fest/detailed', 'fest data')
 }
 
 /**
@@ -29,7 +26,7 @@ export const useFullFestData = (refetchInterval: number = 30 * 1000) => {
     staleTime: refetchInterval,
     refetchInterval: refetchInterval,
     refetchOnWindowFocus: true,
-    retry: 3,
+    retry: retryUnlessNoEvent,
   })
 }
 

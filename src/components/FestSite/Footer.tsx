@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { Mail, Phone, Globe, createLucideIcon } from 'lucide-react'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
 
 // lucide-react 1.x dropped brand icons; these are the 0.378 icon nodes (ISC licence).
 const Facebook = createLucideIcon('Facebook', [
@@ -28,7 +28,7 @@ interface FooterProps {
   organizerName?: string
   contactEmail?: string
   contactPhone?: string
-  socialLinks?: Setting['socialLinks']
+  socialLinks?: EventSetting['socialLinks']
 }
 
 export const Footer: React.FC<FooterProps> = ({

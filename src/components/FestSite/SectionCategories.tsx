@@ -2,12 +2,12 @@
 
 import { motion } from 'framer-motion'
 import { MobilePivotTable } from './MobilePivotTable'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
 import { PointsSystem } from '@/types/common'
 
 interface SectionCategoriesProps {
   categories: any[]
-  settings?: Setting
+  settings?: EventSetting
   pointsSystem?: PointsSystem
 }
 const SectionCategories = ({ categories, settings, pointsSystem }: SectionCategoriesProps) => {

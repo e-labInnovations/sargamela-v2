@@ -4,6 +4,7 @@ import type {
   FullDetailsResponse,
   PivotTableData,
 } from '../types'
+import { fetchFestJson } from '@/utilities/events/fetchFestJson'
 
 const API_BASE = '/api/fest'
 
@@ -17,11 +18,7 @@ export const festService = {
    * Endpoint: GET /api/fest/scoreboard
    */
   async getScoreboard(): Promise<ScoreboardResponse> {
-    const response = await fetch(`${API_BASE}/scoreboard`)
-    if (!response.ok) {
-      throw new Error(`Failed to fetch scoreboard: ${response.statusText}`)
-    }
-    return response.json()
+    return fetchFestJson<ScoreboardResponse>(`${API_BASE}/scoreboard`, 'scoreboard')
   },
 
   /**
@@ -29,11 +26,7 @@ export const festService = {
    * Endpoint: GET /api/fest/detailed-scoreboard
    */
   async getDetailedScoreboard(): Promise<PivotTableData[]> {
-    const response = await fetch(`${API_BASE}/detailed-scoreboard`)
-    if (!response.ok) {
-      throw new Error(`Failed to fetch detailed scoreboard: ${response.statusText}`)
-    }
-    return response.json()
+    return fetchFestJson<PivotTableData[]>(`${API_BASE}/detailed-scoreboard`, 'detailed scoreboard')
   },
 
   /**
@@ -41,17 +34,13 @@ export const festService = {
    * Endpoint: GET /api/fest/detailed
    *
    * Returns:
-   * - settings: Global settings from Payload
+   * - settings: Settings of the current event
    * - competitionItems: All competition items with depth: 2
    * - participants: Participants with calculated scores
    * - pointsSystem: Points configuration
    * - detailedScoreboardData: Pivot table data grouped by categories
    */
   async getFullDetails(): Promise<FullDetailsResponse> {
-    const response = await fetch(`${API_BASE}/detailed`)
-    if (!response.ok) {
-      throw new Error(`Failed to fetch full details: ${response.statusText}`)
-    }
-    return response.json()
+    return fetchFestJson<FullDetailsResponse>(`${API_BASE}/detailed`, 'full details')
   },
 }

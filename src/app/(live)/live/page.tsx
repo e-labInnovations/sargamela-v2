@@ -14,10 +14,13 @@ import {
   useAllCategoriesData,
   useScoreboardParticipants,
   useGeneralData,
+  useFullFestData,
   festQueryKeys,
 } from '../hooks/useFestData'
 import { useQueryClient } from '@tanstack/react-query'
 import { PivotTableData } from '@/types/common'
+import { NoEventError } from '@/utilities/events/fetchFestJson'
+import NoEvent from '@/app/(frontend)/no-event'
 
 // Configure durations for each slide in milliseconds
 const DURATIONS = {
@@ -37,6 +40,9 @@ const LivePageContent: React.FC = () => {
 
   // Calculate refetch interval: 1 minute minimum
   const generalRefetchInterval = 60 * 1000 // 60 seconds
+
+  // Same query the hooks below share; used to detect "no current event" (API 404)
+  const { error: festError } = useFullFestData()
 
   // Fetch all categories data using TanStack Query
   const categoriesData = useAllCategoriesData()
@@ -161,6 +167,10 @@ const LivePageContent: React.FC = () => {
   }, [categoriesData.isLoading, categoriesData.isError, categoriesData.categories, generalData])
 
   const currentView = views[viewIndex]
+
+  if (festError instanceof NoEventError) {
+    return <NoEvent />
+  }
 
   return (
     <Layout scrollNews={scrollNews}>

@@ -13,12 +13,14 @@ import SectionCategories from './SectionCategories'
 import SectionScoreboard from './SectionScoreboard'
 import SectionNews from './SectionNews'
 import { Footer } from './Footer'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
+import { NoEventError } from '@/utilities/events/fetchFestJson'
+import NoEvent from '@/app/(frontend)/no-event'
 
 type Section = 'home' | 'scoreboard' | 'categories' | 'news'
 
 interface HomeClientProps {
-  initialSettings?: Setting // Optional: for SSR hydration
+  initialSettings?: EventSetting // Optional: for SSR hydration
 }
 
 // Helper to create a hash of news content
@@ -117,6 +119,11 @@ export default function HomeClient({ initialSettings }: HomeClientProps) {
 
     // Smooth scroll to top
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // The API found no current event (or no settings for it)
+  if (error instanceof NoEventError) {
+    return <NoEvent />
   }
 
   // Show loading state

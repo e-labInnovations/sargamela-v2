@@ -4,11 +4,11 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { Radio, Megaphone } from 'lucide-react'
 import RichText from '../RichText'
-import { Setting } from '@/payload-types'
+import { EventSetting } from '@/payload-types'
 
 interface MobileNewsProps {
-  flashNews?: Setting['flashNews']
-  scrollNews?: Setting['tickerNews']
+  flashNews?: EventSetting['flashNews']
+  scrollNews?: EventSetting['tickerNews']
 }
 
 export const MobileNews: React.FC<MobileNewsProps> = ({ flashNews, scrollNews }) => {

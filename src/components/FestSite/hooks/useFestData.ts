@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { festService } from '../services/festService'
+import { retryUnlessNoEvent } from '@/utilities/events/fetchFestJson'
 import type { ScoreboardResponse, DetailedResponse, PivotTableData } from '../types'
 
 // Query keys for cache management
@@ -24,7 +25,7 @@ export function useScoreboard() {
     staleTime: 30 * 1000, // 30 seconds
     refetchInterval: 30 * 1000, // Refetch every 30 seconds
     refetchOnWindowFocus: true,
-    retry: 3,
+    retry: retryUnlessNoEvent,
   })
 }
 
@@ -40,7 +41,7 @@ export function useDetailedScoreboard() {
     staleTime: 30 * 1000, // 30 seconds
     refetchInterval: 30 * 1000, // Refetch every 30 seconds
     refetchOnWindowFocus: true,
-    retry: 3,
+    retry: retryUnlessNoEvent,
   })
 }
 
@@ -57,6 +58,6 @@ export function useFullDetails() {
     staleTime: 30 * 1000, // 30 seconds
     refetchInterval: 30 * 1000, // Refetch every 30 seconds
     refetchOnWindowFocus: true,
-    retry: 3,
+    retry: retryUnlessNoEvent,
   })
 }

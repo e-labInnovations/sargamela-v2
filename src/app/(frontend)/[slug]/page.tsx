@@ -3,7 +3,8 @@ import type { Metadata } from 'next'
 import { PayloadRedirects } from '@/components/PayloadRedirects'
 import configPromise from '@payload-config'
 import { getPayload, type RequiredDataFromCollectionSlug } from 'payload'
-import { draftMode } from 'next/headers'
+import { draftMode, headers } from 'next/headers'
+import { notFound } from 'next/navigation'
 import React, { cache } from 'react'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
@@ -12,6 +13,9 @@ import { generateMeta } from '@/utilities/generateMeta'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import HomePage from '../../../components/FestSite/Home'
+import type { Event } from '@/payload-types'
+import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { EventSeoMissingError, getCachedEventSeo } from '@/utilities/events/getEventSettings'
 
 export async function generateStaticParams() {
   const payload = await getPayload({ config: configPromise })
@@ -26,15 +30,12 @@ export async function generateStaticParams() {
     },
   })
 
-  const params = pages.docs
-    ?.filter((doc) => {
-      return doc.slug !== 'home'
-    })
-    .map(({ slug }) => {
-      return { slug }
-    })
+  // Pages are per event, so the same slug can exist in several events.
+  const slugs = new Set(
+    (pages.docs ?? []).map(({ slug }) => slug).filter((slug) => slug && slug !== 'home'),
+  )
 
-  return params
+  return Array.from(slugs, (slug) => ({ slug }))
 }
 
 type Args = {
@@ -50,14 +51,17 @@ export default async function Page({ params: paramsPromise }: Args) {
   const decodedSlug = decodeURIComponent(slug)
   const url = '/' + decodedSlug
 
+  const event = await getRequestEvent()
+  if (!event) notFound()
+
   const page = await queryPageBySlug({
     slug: decodedSlug,
+    tenant: event.id,
   })
 
-  // Remove this code once your website is seeded
+  // Built-in fest pages are rendered by the fest site when no CMS page overrides them
   const festSitePages = ['home', 'scores', 'details', 'news']
   if (!page && festSitePages.includes(slug)) {
-    // page = homeStatic
     return <HomePage />
   }
 
@@ -85,29 +89,39 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   const { slug = 'home' } = await paramsPromise
   // Decode to support slugs with special characters
   const decodedSlug = decodeURIComponent(slug)
+  const event = await getRequestEvent()
+  if (!event) return {}
+
   const page = await queryPageBySlug({
     slug: decodedSlug,
+    tenant: event.id,
   })
 
-  // For fest site pages (home, scores, details, news), use SEO global
+  // For fest site pages (home, scores, details, news), use the event's SEO document
   const festSitePages = ['home', 'scores', 'details', 'news']
   if (festSitePages.includes(slug)) {
-    const payload = await getPayload({ config: configPromise })
-    const seo = await payload.findGlobal({
-      slug: 'seo',
-      draft: false,
-    })
-
-    return {
-      title: seo.siteName,
-      description: seo.siteDescription,
+    try {
+      const seo = await getCachedEventSeo(event.id, 0)()
+      return {
+        title: seo.siteName,
+        description: seo.siteDescription,
+      }
+    } catch (error) {
+      if (error instanceof EventSeoMissingError) return {}
+      throw error
     }
   }
 
   return generateMeta({ doc: page })
 }
 
-const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
+/** The event the current request shows (preview cookie, host or active event). */
+const getRequestEvent = cache(async (): Promise<Event | null> => {
+  const payload = await getPayload({ config: configPromise })
+  return getCurrentEvent({ payload, headers: await headers() })
+})
+
+const queryPageBySlug = cache(async ({ slug, tenant }: { slug: string; tenant: Event['id'] }) => {
   const { isEnabled: draft } = await draftMode()
 
   const payload = await getPayload({ config: configPromise })
@@ -119,9 +133,7 @@ const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
     pagination: false,
     overrideAccess: draft,
     where: {
-      slug: {
-        equals: slug,
-      },
+      and: [{ slug: { equals: slug } }, { tenant: { equals: tenant } }],
     },
   })
 

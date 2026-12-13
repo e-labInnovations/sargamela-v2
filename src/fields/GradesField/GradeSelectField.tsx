@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { SelectInput, useField } from '@payloadcms/ui'
+import { useTenantSelection } from '@payloadcms/plugin-multi-tenant/client'
 import type { OptionObject } from 'payload'
 
 interface GradeSelectFieldProps {
@@ -20,22 +21,42 @@ export const GradeSelectField: React.FC<GradeSelectFieldProps> = ({ path }) => {
   const [options, setOptions] = useState<OptionObject[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const { selectedTenantID } = useTenantSelection()
 
   useEffect(() => {
+    // No event selected in the picker: nothing to load, show a hint instead of an error.
+    if (selectedTenantID === undefined) {
+      setOptions([])
+      setError(null)
+      setIsLoading(false)
+      return
+    }
+
+    const controller = new AbortController()
+
     const fetchGrades = async () => {
       try {
         setIsLoading(true)
         setError(null)
 
-        const response = await fetch('/api/globals/settings')
+        const query = new URLSearchParams({
+          'where[tenant][equals]': String(selectedTenantID),
+          limit: '1',
+          depth: '0',
+        })
+        const response = await fetch(`/api/eventSettings?${query.toString()}`, {
+          credentials: 'include',
+          signal: controller.signal,
+        })
 
         if (!response.ok) {
           throw new Error('Failed to fetch grade system')
         }
 
-        const data = await response.json()
+        const result = await response.json()
+        const data = result.docs?.[0]
 
-        if (data.gradeSystem && Array.isArray(data.gradeSystem)) {
+        if (data?.gradeSystem && Array.isArray(data.gradeSystem)) {
           // Transform gradeSystem to SelectInput options format with detailed labels
           const transformedOptions = data.gradeSystem.map((grade: GradeSystemItem) => ({
             label: `${grade.grade} - Group: ${grade.groupPoints}pts, Individual: ${grade.individualPoints}pts`,
@@ -46,16 +67,18 @@ export const GradeSelectField: React.FC<GradeSelectFieldProps> = ({ path }) => {
           setOptions([])
         }
       } catch (err) {
+        if (controller.signal.aborted) return
         console.error('Error fetching grades:', err)
         setError(err instanceof Error ? err.message : 'Failed to load grades')
         setOptions([])
       } finally {
-        setIsLoading(false)
+        if (!controller.signal.aborted) setIsLoading(false)
       }
     }
 
     fetchGrades()
-  }, [])
+    return () => controller.abort()
+  }, [selectedTenantID])
 
   return (
     <div className="grade-select-field">
@@ -65,6 +88,11 @@ export const GradeSelectField: React.FC<GradeSelectFieldProps> = ({ path }) => {
           <span className="required">*</span>
         </label>
       </div>
+      {selectedTenantID === undefined && (
+        <div className="field-description" style={{ marginBottom: '0.5rem' }}>
+          Select an event to choose a grade.
+        </div>
+      )}
       {error && (
         <div
           className="grade-select-field__error"
