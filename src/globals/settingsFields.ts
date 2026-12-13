@@ -1,8 +1,7 @@
 import type { Field } from 'payload'
 
 /**
- * Fest settings fields, shared by the legacy `settings` global and the per-event
- * `eventSettings` collection.
+ * Fest settings fields, used by the per-event `eventSettings` collection.
  */
 export const settingsFields: Field[] = [
   {

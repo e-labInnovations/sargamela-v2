@@ -40,7 +40,7 @@ export interface ScoreboardResponse {
  * Detailed/Full API response
  */
 export interface DetailedResponse {
-  settings: any // From Payload Settings global
+  settings: any // From the current event's eventSettings
   competitionItems: any[] // Competition items with depth: 2
   participants: ApiParticipantWithScore[]
   pointsSystem: PointsSystem

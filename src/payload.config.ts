@@ -5,7 +5,6 @@ import { buildConfig, PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Users } from './collections/Users'
-import { Settings, SEO } from './globals'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
@@ -77,7 +76,6 @@ export default buildConfig({
   }),
   collections: collections,
   cors: [getServerSideURL()].filter(Boolean),
-  globals: [Settings, SEO],
   plugins,
   secret: process.env.PAYLOAD_SECRET,
   sharp,

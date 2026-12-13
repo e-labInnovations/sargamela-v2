@@ -1,7 +1,7 @@
 import type { Field } from 'payload'
 
 /**
- * SEO fields, shared by the legacy `seo` global and the per-event `eventSeo` collection.
+ * SEO fields, used by the per-event `eventSeo` collection.
  */
 export const seoFields: Field[] = [
   {
