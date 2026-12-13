@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Plugin package `@payloadcms/plugin-multi-tenant` pinned to `3.69.0` (same as other `@payloadcms/*`).
+- Plugin package `@payloadcms/plugin-multi-tenant` pinned to the same exact version as every other `@payloadcms/*` package (`3.69.0` until Task U1, then `3.96.0`).
 - Tenant collection slug `events`; tenant field name = plugin default `tenant` (stored as `tenant_id`).
 - Tenant-scoped: `participants`, `competitionCategories`, `competitionItems`, `pages`, `eventSettings` (`isGlobal: true`), `eventSeo` (`isGlobal: true`). Shared: `users`, `media`, forms, redirects.
 - All admins can access all events (`userHasAccessToAllTenants: () => true` for any logged-in user).
@@ -128,6 +128,46 @@
 - [ ] **Step 3:** In the same `up`, after the SQL, copy the globals with the Local API: `payload.findGlobal({ slug: 'settings', depth: 0, req })` → strip `id`, `updatedAt`, `createdAt`, nested array `id`s → `payload.create({ collection: 'eventSettings', data: { ...data, tenant: eventId }, req })`; same for `seo` → `eventSeo`. Write `down` to drop the new tables/columns (data copy is lossless because the legacy globals remain until Task 9).
 - [ ] **Step 4:** Rehearse: restore the prod dump into `sargamela_rehearsal`, apply the Task 2 SQL, run `payload migrate`. Verify: `SELECT count(*) FROM participants WHERE tenant_id IS NULL` = 0 for each scoped table; row counts unchanged (62 tables baseline; 68 items, 6 participants, 5 categories); `eventSettings` fest name = `Sargamela 2026-27`, grade system has 3 rows (A 5/5, B 3/3, C 1/1), points 10/5, 6/3, 2/1.
 - [ ] **Step 5:** Add the rehearsal checklist and the freeze/backup step to `docs/deploy.md`. Commit: `feat: migrate existing data into first event`.
+
+## Upgrade — Payload 3.96, Next 16 and dependencies (inserted after Task 4 at the owner's request)
+
+Owner decisions (2026-12-13): upgrade all packages to latest after Task 4; use the public npm registry for this project; Node must not change for other projects (nvm default stays 24.13.0).
+
+**Upgrade constraints:**
+- Node `24.24.0` for this project only: commit `.nvmrc` with `24.24.0`; run every command with `PATH=$HOME/.nvm/versions/node/v24.24.0/bin:$PATH`. Never run `nvm alias default`.
+- Registry: project `.npmrc` gets `registry=https://registry.npmjs.org/`; the lockfile must resolve from it.
+- Targets: `payload` and every `@payloadcms/*` → `3.96.0` (exact, all equal); `next` → `16.5.1`; `react`, `react-dom` → `19.3.1`; `typescript` → `6.0.3` (not 7: `eslint-config-next` requires `<6.1`); `graphql` stays `^16` (Payload peer); `@types/node` → latest `24.x` (matches runtime); everything else → latest.
+- Update the plan's Global Constraints pin (`3.69.0` → `3.96.0`) in U1.
+
+### Task U1: Node, Payload, Next, React
+
+**Files:** `.nvmrc`, `.npmrc`, `package.json`, `pnpm-lock.yaml`, `src/migrations/*` (new migration if the schema changed), `src/app/(payload)/admin/importMap.js`, `src/payload-types.ts`, `docs/deploy.md`, any code Next 16 / Payload 3.96 breaks.
+
+- [ ] **Step 1:** Add `.nvmrc`, `.npmrc` registry line; `package.json` `engines.node` = `>=24.22.3`.
+- [ ] **Step 2:** Bump `payload`, all `@payloadcms/*` (incl. plugin-multi-tenant), `next`, `eslint-config-next` (16.5.1), `react`, `react-dom`, `@types/react`, `@types/react-dom`; `npx pnpm@10 install`.
+- [ ] **Step 3:** Fix Next 16 / Payload breaking changes (read both changelogs/migration guides for the versions crossed; e.g. `next lint` removal is U2's job — leave lint scripts). `generate:types`, `generate:importmap`, `npx tsc --noEmit`.
+- [ ] **Step 4:** `payload migrate:create payload_3_96` against a DB at baseline+tenancy. If Payload reports no schema changes, no migration. Review any SQL for data loss.
+- [ ] **Step 5:** Verify: `test:int` passes (all existing tests); rehearsal on a fresh prod-dump restore following docs/deploy.md exactly (adoption SQL → `payload migrate` → `build` → `start -p 3100`) → `/`, `/live`, `/admin/login`, `/api/fest/scoreboard` return 200; then stop the server and drop scratch DBs.
+- [ ] **Step 6:** `docs/deploy.md`: VPS needs Node ≥ 24.22.3 before deploying this release; fix "Later schema changes" to use stop → backup → `pnpm payload migrate` → build → start; say `payload migrate` reads the production `.env` (DATABASE_URL) and runs with `NODE_ENV=production`.
+- [ ] **Step 7:** Commit: `chore: upgrade to payload 3.96, next 16 and react 19.3`.
+
+### Task U2: TypeScript, lint and test tooling
+
+**Files:** `package.json`, `pnpm-lock.yaml`, `eslint.config.mjs`, `vitest.config.mts`, `playwright.config.ts`, code needing TS 6 / lint fixes.
+
+- [ ] **Step 1:** Bump `typescript` 6.0.3, `eslint` latest, `@eslint/eslintrc`, `vitest`, `@vitejs/plugin-react`, `vite-tsconfig-paths`, `jsdom`, `@testing-library/react`, `@types/node` (24.x), `cross-env`, `dotenv`, `prettier`, `playwright`, `@playwright/test`, `playwright-core`, `copyfiles`, `@types/escape-html`; install; `npx playwright install chromium`.
+- [ ] **Step 2:** Replace `next lint` scripts (removed in Next 16) with the ESLint CLI (`eslint .` / `eslint . --fix`); make `eslint.config.mjs` work with ESLint 10 + `eslint-config-next` 16 flat config.
+- [ ] **Step 3:** `npx tsc --noEmit` clean; `pnpm lint` reports no errors (warnings allowed only if they existed before — list them); `test:int` and `test:e2e` pass.
+- [ ] **Step 4:** Commit: `chore: upgrade typescript, eslint, vitest and test tooling`.
+
+### Task U3: Tailwind 4 and UI libraries
+
+**Files:** `package.json`, `pnpm-lock.yaml`, `tailwind.config.mjs` (removed or reduced), `postcss.config.js`, global CSS, components using renamed classes/icons/APIs.
+
+- [ ] **Step 1:** Before changing anything, screenshot (Playwright, 1440×900 and 375×812) `/`, `/live`, `/admin/login` from a production build against `sargamela_v2` with migrations applied in a scratch copy (never migrate `sargamela_v2` itself: use `sargamela_rehearsal` restored from the dump). Save under the SDD workspace `screens/before/`.
+- [ ] **Step 2:** Upgrade `tailwindcss` 4 using the official upgrade tool (`npx @tailwindcss/upgrade`), `@tailwindcss/postcss`, `@tailwindcss/typography`; replace `tailwindcss-animate` with its v4-compatible successor; drop `autoprefixer` if v4 makes it redundant; bump `tailwind-merge` 3, `lucide-react` 1 (fix renamed icons), `framer-motion` 15, `class-variance-authority`, `@radix-ui/*`, `geist`, `react-hook-form`, `@tanstack/react-query`, `prism-react-renderer`, `sharp`, `bufferutil`, `@alejotoro-o/payload-real-time`, `postcss`.
+- [ ] **Step 3:** `tsc`, lint, `test:int`, `test:e2e`, production build pass. Screenshot the same pages to `screens/after/`; compare each pair and fix visible regressions (spacing, colours, fonts, borders, animations). List any intentional differences.
+- [ ] **Step 4:** Commit: `chore: upgrade tailwind 4 and ui libraries`.
 
 ## Phase 2 — Event-scoped reads
 
