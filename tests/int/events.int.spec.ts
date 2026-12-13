@@ -156,23 +156,39 @@ describe('events (tenants)', () => {
     expect(updated.slug).toBe(slug)
   })
 
-  it('admin users list works with an event selected', async () => {
-    const event = await createTestEvent(payload, { slug: uniqueSlug('users-filter') })
+  it('admin users and events lists work with an event selected', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('list-filter-a') })
     createdEventIds.push(event.id)
+    const other = await createTestEvent(payload, { slug: uniqueSlug('list-filter-b') })
+    createdEventIds.push(other.id)
 
     // What the admin List view does: merge the collection's baseFilter, evaluated with the
-    // tenant selector cookie, into the users query.
+    // tenant selector cookie, into the list query.
     const req = {
       payload,
       headers: new Headers({ cookie: `payload-tenant=${event.id}` }),
       user: null,
     } as unknown as PayloadRequest
-    const baseFilter = payload.collections.users.config.admin.baseFilter
-    const where = baseFilter ? await baseFilter({ limit: 10, page: 1, req, sort: 'id' }) : null
+    const listWhere = async (collection: 'users' | 'events') => {
+      const baseFilter = payload.collections[collection].config.admin.baseFilter
+      const where = baseFilter ? await baseFilter({ limit: 10, page: 1, req, sort: 'id' }) : null
+      return where ?? undefined
+    }
 
     await expect(
-      payload.find({ collection: 'users', where: where ?? undefined, limit: 1 }),
+      payload.find({ collection: 'users', where: await listWhere('users'), limit: 1 }),
     ).resolves.toBeDefined()
+
+    // Admins must see every event (to switch the active one, lock or clone), not only the
+    // selected one.
+    const { docs: events } = await payload.find({
+      collection: 'events',
+      where: await listWhere('events'),
+      pagination: false,
+      depth: 0,
+    })
+    const ids = events.map((doc) => doc.id)
+    expect(ids).toEqual(expect.arrayContaining([event.id, other.id]))
   })
 
   it('scoped collections require a tenant', async () => {
