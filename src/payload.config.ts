@@ -24,6 +24,8 @@ export default buildConfig({
       },
       beforeLogin: ['@/components/BeforeLogin'],
       beforeDashboard: ['@/components/BeforeDashboard'],
+      // Keeps the event picker from ever being empty (see the component).
+      beforeNavLinks: ['@/components/AdminDefaultEvent#AdminDefaultEvent'],
     },
     meta: {
       titleSuffix: ' | Madrasa Sargamela',

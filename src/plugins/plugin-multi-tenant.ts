@@ -32,6 +32,16 @@ export const multiTenant = multiTenantPlugin<Config>({
   // users `tenants` field we don't have. Events with data are refused instead
   // (see `preventDeleteWithData`).
   cleanupAfterTenantDelete: false,
+  // The plugin calls an event a "tenant" in its admin labels.
+  i18n: {
+    translations: {
+      en: {
+        'nav-tenantSelector-label': 'Event',
+        'field-assignedTenant-label': 'Event',
+        'assign-tenant-button-label': 'Assign Event',
+      },
+    },
+  },
 })
 
 export default multiTenant
