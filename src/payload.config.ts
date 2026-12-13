@@ -70,7 +70,9 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
     },
-    prodMigrations: migrations,
+    // Run migrations only when the server starts, never during `next build` (which also sets
+    // NODE_ENV=production and loads Payload for static params): the old site is still serving then.
+    prodMigrations: process.env.NEXT_PHASE === 'phase-production-build' ? undefined : migrations,
   }),
   collections: collections,
   cors: [getServerSideURL()].filter(Boolean),

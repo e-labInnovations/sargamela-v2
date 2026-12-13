@@ -1,7 +1,15 @@
 # Deploying
 
-The production server runs database migrations on start (`prodMigrations` in
-`src/payload.config.ts`). Migration files live in `src/migrations/`.
+Migration files live in `src/migrations/`. Apply them with `pnpm payload migrate`
+**before** `pnpm build`: the build renders pages from the database, so it needs the new
+schema. The server also runs any pending migrations on start (`prodMigrations` in
+`src/payload.config.ts`), but never during `pnpm build` (the old site may still be serving
+then).
+
+Deploy order for a release with migrations: **stop the site → back up → `pnpm install` →
+`pnpm payload migrate` → `pnpm build` → start the site.** If you forget the migrate step,
+`pnpm build` fails (e.g. `column ... tenant_id does not exist`) without changing the
+database: run the migrate step and build again.
 
 Rules:
 
@@ -22,13 +30,14 @@ entry) so `pg_dump` doesn't stop at a password prompt:
 PGPASSWORD='<db_password>' pg_dump -Fc -h 127.0.0.1 -U <db_user> -d <db_name> -f ~/sargamela-$(date +%F).dump
 ```
 
-Check that the dump is real before going on. This must list tables such as
-`participants`, `settings` and `payload_migrations`; an empty or failing listing means
-there is no backup:
+Check that the dump is real before going on. The file must not be empty, and the
+listing must show table data (about 60 tables, including `participants`, `settings` and
+`payload_migrations`). An empty or failing listing means there is no backup:
 
 ```bash
 ls -lh ~/sargamela-$(date +%F).dump
-pg_restore -l ~/sargamela-$(date +%F).dump | head -20
+pg_restore -l ~/sargamela-$(date +%F).dump | grep -c "TABLE DATA"
+pg_restore -l ~/sargamela-$(date +%F).dump | grep "TABLE DATA public \(participants\|settings\|payload_migrations\) "
 ```
 
 ## Roll back
@@ -36,11 +45,24 @@ pg_restore -l ~/sargamela-$(date +%F).dump | head -20
 If a deploy goes wrong:
 
 1. **Stop the site** (aaPanel → Node project → Stop), so nothing writes to the database.
-2. Restore the backup:
+2. Empty the schema, then restore the backup into it. Do **not** use
+   `pg_restore --clean`: it only drops objects that are in the dump, so tables and types a
+   migration added (e.g. `events`, `enum_event_*`) survive, block the restore of `media`,
+   and make the next deploy fail with `type ... already exists`.
+
+   Run as `<db_user>` (the owner of `<db_name>` in aaPanel). If the schema ends up owned
+   by another role, also run `GRANT ALL ON SCHEMA public TO <db_user>;`.
 
    ```bash
-   PGPASSWORD='<db_password>' pg_restore --clean --if-exists --no-owner -h 127.0.0.1 -U <db_user> -d <db_name> ~/sargamela-<date>.dump
+   PGPASSWORD='<db_password>' psql -h 127.0.0.1 -U <db_user> -d <db_name> -v ON_ERROR_STOP=1 \
+     -c 'BEGIN; DROP SCHEMA public CASCADE; CREATE SCHEMA public; COMMIT;'
+   PGPASSWORD='<db_password>' pg_restore --no-owner --no-acl -h 127.0.0.1 -U <db_user> -d <db_name> ~/sargamela-<date>.dump
+   echo $?   # must be 0
    ```
+
+   Check: `SELECT name, batch FROM payload_migrations;` shows what it showed at backup time,
+   and `SELECT count(*) FROM information_schema.tables WHERE table_name LIKE 'event%';` is 0
+   if you are rolling back the multi-event release.
 
 3. **Redeploy the previous build** (check out the previous commit, `pnpm install`,
    `pnpm build`), then start the site. Restoring only the database is not enough: the new
@@ -54,7 +76,7 @@ that existing schema and must **not** run on prod. You mark it as already
 applied instead.
 
 Do this **before** you build and deploy the version that includes `src/migrations/`.
-(If the `dev` row is still there, the new server prompts on start and exits.)
+(If the `dev` row is still there, `pnpm payload migrate` and the new server prompt and exit.)
 
 1. Back up the database (see "Back up" above) and check the dump.
 
@@ -70,15 +92,15 @@ Do this **before** you build and deploy the version that includes `src/migration
    Check: `SELECT name, batch FROM payload_migrations;` should return exactly one row,
    `20261213_153548_baseline | 1`.
 
-3. Deploy as usual: `pnpm install`, `pnpm build`, then restart the Node project
-   (`pnpm start`) in aaPanel.
+3. Deploy in the order above (stop, `pnpm install`, `pnpm payload migrate`, `pnpm build`,
+   start).
 
-4. Check the start-up log. It must **not** show `Migrating: 20261213_153548_baseline`.
-   Later deploys log `Migrating: <name>` only for new migrations.
+4. The migrate output must **not** show `Migrating: 20261213_153548_baseline`. It shows
+   `Migrating: <name>` only for new migrations.
 
 ## Multi-event release (tenancy migration `20261213_160145_tenancy`)
 
-This release makes the site multi-event. On start the server runs the tenancy migration,
+This release makes the site multi-event. `pnpm payload migrate` runs the tenancy migration,
 which:
 
 - creates the first event, **Sargamela 2026-27** (`sargamela-2026-27`, active, not locked);
@@ -88,7 +110,7 @@ which:
 - makes category and page slugs unique per event instead of site-wide.
 
 The old `Settings` / `SEO` globals are left in place. The whole migration runs in one
-transaction: if any step fails, nothing is changed and the server logs the error.
+transaction: if any step fails, nothing is changed and the command prints the error.
 
 Ship it together with the event-scoped reads (plan phases 1 and 2). After the migration,
 admin edits must go to `Event Settings` / `Event SEO`, not the legacy globals.
@@ -98,12 +120,16 @@ admin edits must go to `Event Settings` / `Event SEO`, not the legacy globals.
 1. Pick a quiet time (not during a live fest). Tell admins to **stop editing** (results,
    settings, participants) until the deploy is checked. Edits made between the backup and
    the deploy are lost if you roll back.
-2. Back up and check the dump (see "Back up").
-3. If this is also the first deploy with migrations, do "Adopting migrations on prod" first.
+2. **Stop the site** (aaPanel → Node project → Stop). The old code must not run against the
+   new schema.
+3. Back up and check the dump (see "Back up").
+4. If this is also the first deploy with migrations, do the SQL step of "Adopting migrations
+   on prod" now.
 
 ### Deploy
 
-`pnpm install`, `pnpm build`, restart the Node project. The start-up log must show:
+`pnpm install`, then `pnpm payload migrate`, then `pnpm build`, then start the Node
+project. The migrate output must show:
 
 ```
 Migrating: 20261213_160145_tenancy
@@ -135,14 +161,21 @@ Settings** opens it. If anything is off, follow "Roll back".
 
 1. Restore a fresh prod dump into a scratch database (e.g. `sargamela_rehearsal`).
 2. Apply the baseline adoption SQL above (in `BEGIN; ... COMMIT;`).
-3. Build with `DATABASE_URL` pointing at the scratch database, then
-   `NODE_ENV=production next start -p 3100`. The log must show the tenancy migration as above.
-4. Run the "Check after deploy" queries. Also check that every pre-existing table has the
+3. Take a backup of the scratch database with the "Back up" commands and check it.
+4. With `DATABASE_URL` pointing at the scratch database: `NODE_ENV=production pnpm payload migrate`
+   (output shows the tenancy migration), then `pnpm build` (exit 0, `payload_migrations`
+   unchanged by the build), then `NODE_ENV=production next start -p 3100` (log shows no
+   `Migrating:` line).
+5. Run the "Check after deploy" queries. Also check that every pre-existing table has the
    same row count as before, and that `event_settings` / `event_seo` and their array
    tables match the legacy `settings` / `seo` rows.
-5. `curl` the home page and `/api/fest/scoreboard`: both 200.
-6. Restart the server once more: the log must not show any `Migrating:` line.
-7. Stop the server and drop the scratch database.
+6. `curl` the home page and `/api/fest/scoreboard`: both 200.
+7. Stop the server and rehearse "Roll back" step 2 with the backup from step 3:
+   `pg_restore` exits 0, `payload_migrations` is back to the baseline row only, no
+   `event*` tables or `enum_event_*` types remain, row counts equal the backup.
+8. Start the server again: the log shows `Migrating: 20261213_160145_tenancy` (prodMigrations
+   on start) and the pages return 200. This proves the restored database is clean.
+9. Stop the server and drop the scratch database.
 
 The migration's `down` only works while there is a single event (slugs must be unique
 site-wide again). It refuses to run otherwise. In practice, roll back with the backup.
