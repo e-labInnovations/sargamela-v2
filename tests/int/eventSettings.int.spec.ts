@@ -118,4 +118,39 @@ describe('event settings/seo readers', () => {
     })
     expect(ok.theme?.custom?.primary).toBe('#ABC')
   })
+  it('rejects garbage theme.pasted and stores a valid one normalised', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('theme-pasted') })
+    createdEventIds.push(event.id)
+    const doc = await payload.create({
+      collection: 'eventSettings',
+      data: settingsData('Pasted Fest', event.id),
+    })
+    await expect(
+      payload.update({
+        collection: 'eventSettings',
+        id: doc.id,
+        data: { theme: { preset: 'pasted', pasted: { light: { background: 'red;}' } } } },
+      }),
+    ).rejects.toThrow()
+    await expect(
+      payload.update({
+        collection: 'eventSettings',
+        id: doc.id,
+        data: { theme: { preset: 'pasted' } },
+      }),
+    ).rejects.toThrow()
+    const ok = await payload.update({
+      collection: 'eventSettings',
+      id: doc.id,
+      data: {
+        theme: {
+          preset: 'pasted',
+          pasted: { name: 'T', light: { background: '#fff', primary: '#047857' } },
+        },
+      },
+    })
+    const pasted = ok.theme?.pasted as { name: string; dark: Record<string, string> }
+    expect(pasted.name).toBe('T')
+    expect(pasted.dark.background).toMatch(/^\d/)
+  })
 })

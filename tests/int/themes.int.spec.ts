@@ -37,7 +37,7 @@ describe('theme presets', () => {
   })
 
   it('exposes options and colour mode constants', () => {
-    expect(THEME_OPTIONS.map((o) => o.value)).toEqual([...PRESET_IDS, 'custom'])
+    expect(THEME_OPTIONS.map((o) => o.value)).toEqual([...PRESET_IDS, 'custom', 'pasted'])
     expect(COLOR_MODES.map((m) => m.value)).toEqual(['system', 'light', 'dark'])
     expect(COLOR_MODE_STORAGE_KEY).toBe('sargamela-color-mode')
   })
@@ -190,5 +190,111 @@ describe('pickInitialMode and init script', () => {
                 prefersDark: dark,
               }),
             )
+  })
+})
+
+describe('buildThemePrompt', () => {
+  it('names every token, the JSON shape, contrast and the inputs', async () => {
+    const { buildThemePrompt } = await import('@/themes/prompt')
+    const { TOKEN_NAMES } = await import('@/themes/tokens')
+    const p = buildThemePrompt({ description: 'green and gold, calm', festName: 'Sargamela 2026' })
+    for (const t of TOKEN_NAMES) expect(p).toContain(t)
+    expect(p).toContain('"light"')
+    expect(p).toContain('"dark"')
+    expect(p).toContain('"name"')
+    expect(p).toContain('4.5')
+    expect(p).toContain('green and gold, calm')
+    expect(p).toContain('Sargamela 2026')
+    expect(buildThemePrompt({})).not.toContain('undefined')
+  })
+})
+
+describe('parsePastedTheme', () => {
+  const full = () => {
+    const t = PRESETS.emerald
+    const hexOf = (set: TokenSet) => set
+    return { name: 'Kerala Green', light: hexOf(t.light), dark: hexOf(t.dark) }
+  }
+
+  it('accepts fenced JSON surrounded by prose', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const text = `Sure! Here is your theme:\n\n\`\`\`json\n${JSON.stringify(full())}\n\`\`\`\n\nEnjoy {really}.`
+    const r = parsePastedTheme(text)
+    expect(r.ok).toBe(true)
+    if (r.ok) expect(r.theme.name).toBe('Kerala Green')
+  })
+
+  it('rejects non-JSON', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme('not json')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors.length).toBeGreaterThan(0)
+  })
+
+  it('accepts #abc and HSL triplets', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme({
+      name: 'x',
+      light: { background: '#ABC', foreground: '222 47% 11%', primary: '#047857' },
+    })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.theme.light.background).toBe(hexToHslTriplet('#aabbcc'))
+      expect(r.theme.light.foreground).toBe('222 47% 11%')
+    }
+  })
+
+  it('never emits raw junk colours', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const { isTriplet, TOKEN_NAMES } = await import('@/themes/tokens')
+    const r = parsePastedTheme({ light: { background: 'red;}', primary: '#047857' } })
+    if (r.ok) {
+      for (const n of TOKEN_NAMES) {
+        expect(isTriplet(r.theme.light[n])).toBe(true)
+        expect(isTriplet(r.theme.dark[n])).toBe(true)
+      }
+      expect(JSON.stringify(r.theme)).not.toContain('red;}')
+      expect(r.warnings.length).toBeGreaterThan(0)
+    } else {
+      expect(r.errors.length).toBeGreaterThan(0)
+    }
+    const bad = parsePastedTheme({ light: { background: 'red;}', primary: 'x' } })
+    expect(bad.ok).toBe(false)
+  })
+
+  it('derives a missing dark mode with a warning and warns on unknown tokens', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme({ light: { ...full().light, sparkle: '#fff' } })
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.warnings.join(' ')).toMatch(/dark/i)
+      expect(r.warnings.join(' ')).toMatch(/sparkle/)
+      expectContrast(r.theme.dark, 'derived dark')
+    }
+  })
+
+  it('adjusts low-contrast text and lists the fix', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const f = full()
+    f.light = { ...f.light, foreground: '0 0% 90%' }
+    const r = parsePastedTheme(f)
+    expect(r.ok).toBe(true)
+    if (r.ok) {
+      expect(r.fixes.join(' ')).toMatch(/foreground/)
+      expectContrast(r.theme.light, 'fixed light')
+    }
+  })
+
+  it('resolves as a pasted theme and falls back to classic on garbage', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme(full())
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    const t = resolveTheme({ preset: 'pasted', pasted: r.theme })
+    expect(t.id).toBe('pasted')
+    expect(buildThemeCss(t)).toContain("[data-fest-theme='pasted']")
+    expect(THEME_OPTIONS.some((o) => o.value === 'pasted')).toBe(true)
+    expect(resolveTheme({ preset: 'pasted', pasted: 'junk' }).id).toBe('classic')
+    expect(resolveTheme({ preset: 'pasted' }).id).toBe('classic')
   })
 })

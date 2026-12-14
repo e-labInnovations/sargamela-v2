@@ -26,7 +26,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum_competition_items_type" AS ENUM('group', 'individual');
   CREATE TYPE "public"."enum_event_settings_social_links_platform" AS ENUM('facebook', 'twitter', 'instagram', 'youtube', 'website');
   CREATE TYPE "public"."enum_event_settings_fest_status" AS ENUM('upcoming', 'live', 'completed');
-  CREATE TYPE "public"."enum_event_settings_theme_preset" AS ENUM('classic', 'emerald', 'royal', 'sunset', 'ocean', 'maroon', 'custom');
+  CREATE TYPE "public"."enum_event_settings_theme_preset" AS ENUM('classic', 'emerald', 'royal', 'sunset', 'ocean', 'maroon', 'custom', 'pasted');
   CREATE TYPE "public"."enum_event_settings_theme_default_mode" AS ENUM('system', 'light', 'dark');
   CREATE TYPE "public"."enum_event_seo_robots" AS ENUM('index', 'noindex', 'follow', 'nofollow');
   CREATE TYPE "public"."enum_event_seo_twitter_card" AS ENUM('summary_large_image', 'summary');
@@ -497,6 +497,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"theme_custom_accent" varchar,
   	"theme_custom_light_background" varchar,
   	"theme_custom_dark_background" varchar,
+  	"theme_pasted" jsonb,
   	"theme_default_mode" "enum_event_settings_theme_default_mode" DEFAULT 'light' NOT NULL,
   	"theme_allow_visitor_toggle" boolean DEFAULT true,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,

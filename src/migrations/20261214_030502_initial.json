@@ -5358,6 +5358,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "theme_pasted": {
+          "name": "theme_pasted",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
         "theme_default_mode": {
           "name": "theme_default_mode",
           "type": "enum_event_settings_theme_default_mode",
@@ -10066,7 +10072,8 @@
         "sunset",
         "ocean",
         "maroon",
-        "custom"
+        "custom",
+        "pasted"
       ]
     },
     "public.enum_event_settings_theme_default_mode": {
@@ -10201,6 +10208,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "219e8f3f-f775-45cb-9db7-e95f78b26193",
+  "id": "aabd00f4-3aad-4963-b1fd-c04f2906252c",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
