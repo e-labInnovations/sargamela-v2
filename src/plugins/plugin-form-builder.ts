@@ -1,7 +1,11 @@
 import { formBuilderPlugin } from '@payloadcms/plugin-form-builder'
 import { anyone } from '@/access/anyone'
-import { superAdminOnly } from '@/access/roles'
+import { isSuperAdmin, superAdminOnly } from '@/access/roles'
+import type { User } from '@/payload-types'
 import { lexicalEditor, FixedToolbarFeature, HeadingFeature } from '@payloadcms/richtext-lexical'
+
+// Event admins can't manage forms or read submissions, so keep both out of their nav.
+const hiddenFromEventAdmins = ({ user }: { user: unknown }) => !isSuperAdmin(user as User)
 
 export const formBuilder = formBuilderPlugin({
   fields: {
@@ -10,6 +14,7 @@ export const formBuilder = formBuilderPlugin({
   // Forms are shared across events and managed by super admins only. Reads stay public:
   // the public page query populates a page's form block anonymously.
   formOverrides: {
+    admin: { hidden: hiddenFromEventAdmins },
     access: {
       read: anyone,
       create: superAdminOnly,
@@ -38,6 +43,7 @@ export const formBuilder = formBuilderPlugin({
   },
   // Anyone may submit a form; only super admins may read or manage submissions.
   formSubmissionOverrides: {
+    admin: { hidden: hiddenFromEventAdmins },
     access: {
       create: anyone,
       read: superAdminOnly,

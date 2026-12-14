@@ -1,7 +1,7 @@
 import { Banner } from '@payloadcms/ui/elements/Banner'
 import React from 'react'
 
-import { NoEventsNotice } from './NoEventsNotice'
+import { NoEventsNotice, PickEventHint } from './NoEventsNotice'
 import './index.scss'
 
 const baseClass = 'before-dashboard'
@@ -13,7 +13,7 @@ const BeforeDashboard: React.FC = () => {
       <Banner className={`${baseClass}__banner`} type="success">
         <h4>Welcome to your dashboard!</h4>
       </Banner>
-      Pick an event in the menu to manage it.
+      <PickEventHint />
     </div>
   )
 }

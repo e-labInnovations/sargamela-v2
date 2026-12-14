@@ -55,6 +55,15 @@ describe('preview-event route', () => {
     expect(cookie).toContain(`Max-Age=${60 * 60 * 2}`)
   })
 
+  it('tells a super admin the event is unknown', async () => {
+    const res = await GET(
+      new NextRequest(`http://localhost/next/preview-event?event=${uniqueSlug('no-such-event')}`, {
+        headers: { authorization: `JWT ${token}` },
+      }),
+    )
+    expect(res.status).toBe(400)
+  })
+
   it('rejects anonymous requests', async () => {
     const res = await GET(new NextRequest(`http://localhost/next/preview-event?event=${slug}`))
     expect(res.status).toBe(401)
@@ -75,6 +84,11 @@ describe('preview-event route', () => {
       const denied = await GET(request(slug))
       expect(denied.status).toBe(403)
       expect(denied.headers.get('set-cookie')).toBeNull()
+
+      // An unknown slug looks the same as an inaccessible one: no hint which slugs exist.
+      const unknown = await GET(request(uniqueSlug('no-such-event')))
+      expect(unknown.status).toBe(403)
+      expect(await unknown.text()).toBe(await (await GET(request(slug))).text())
 
       const allowed = await GET(request(own.slug as string))
       expect(allowed.status).toBe(307)

@@ -17,8 +17,11 @@ const envProtectedUsers = process.env.PROTECTED_USERS
 // Combine hardcoded and environment variable protected users
 export const PROTECTED_USERS = [...HARDCODED_PROTECTED_USERS, ...envProtectedUsers]
 
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
 export const isProtectedEmail = (email: string | null | undefined): boolean =>
-  Boolean(email) && PROTECTED_USERS.includes(email as string)
+  Boolean(email) &&
+  PROTECTED_USERS.some((protectedEmail) => normalizeEmail(protectedEmail) === normalizeEmail(email as string))
 
 /** The first user created on an empty users collection becomes a super admin. */
 export const setFirstUserSuperAdmin: CollectionBeforeValidateHook = async ({
@@ -41,7 +44,10 @@ const countSuperAdmins = async (req: Parameters<CollectionBeforeDeleteHook>[0]['
   return totalDocs
 }
 
-/** Protected users and the last super admin can never be demoted. */
+/**
+ * Protected users and the last super admin can never be demoted. A protected account's
+ * email can't be changed, and no other account can take a protected email.
+ */
 export const guardSuperAdmins: CollectionBeforeChangeHook = async ({
   data,
   operation,
@@ -49,6 +55,17 @@ export const guardSuperAdmins: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (operation !== 'update') return data
+
+  const emailChanged =
+    typeof data?.email === 'string' &&
+    normalizeEmail(data.email) !== normalizeEmail(String(originalDoc?.email ?? ''))
+  if (emailChanged && isProtectedEmail(originalDoc?.email)) {
+    throw new APIError(`Cannot change the email of protected user: ${originalDoc.email}.`, 403)
+  }
+  if (emailChanged && isProtectedEmail(data.email)) {
+    throw new APIError('This email belongs to a protected user.', 403)
+  }
+
   if (originalDoc?.role !== 'super-admin' || data?.role === undefined || data.role === 'super-admin') return data
 
   if (isProtectedEmail(originalDoc.email)) {

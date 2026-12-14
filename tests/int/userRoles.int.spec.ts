@@ -153,6 +153,32 @@ describe('user roles', () => {
     await expect(run(5, 'ashad@elabins.com')).rejects.toThrow(/protected/i)
   })
 
+  describe('guardSuperAdmins protected emails (stubbed)', () => {
+    const run = (originalEmail: string, email: string) =>
+      guardSuperAdmins({
+        data: { email },
+        operation: 'update',
+        originalDoc: { role: 'event-admin', email: originalEmail },
+        req: { payload: { count: async () => ({ totalDocs: 5 }) } },
+      } as never)
+
+    it('refuses changing an email to a protected address', async () => {
+      await expect(run('x@example.test', 'ashad@elabins.com')).rejects.toThrow(/protected/i)
+      await expect(run('x@example.test', 'Ashad@Elabins.com')).rejects.toThrow(/protected/i)
+    })
+    it('refuses changing a protected address to another email', async () => {
+      await expect(run('ashad@elabins.com', 'other@example.test')).rejects.toThrow(/protected/i)
+    })
+    it('allows keeping a protected address and changing ordinary emails', async () => {
+      await expect(run('ashad@elabins.com', 'ashad@elabins.com')).resolves.toEqual({
+        email: 'ashad@elabins.com',
+      })
+      await expect(run('x@example.test', 'y@example.test')).resolves.toEqual({
+        email: 'y@example.test',
+      })
+    })
+  })
+
   describe('preventProtectedUserDeletion (stubbed)', () => {
     const run = (target: { email: string; role: string }, count: number) => {
       const counter = vi.fn(async () => ({ totalDocs: count }))

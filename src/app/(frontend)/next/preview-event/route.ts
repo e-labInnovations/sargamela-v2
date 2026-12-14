@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { NextRequest, NextResponse } from 'next/server'
 
-import { canAccessEvent } from '@/access/roles'
+import { canAccessEvent, isSuperAdmin } from '@/access/roles'
 import { getForwardedProto } from '@/utilities/events/forwardedHeaders'
 import { EVENT_PREVIEW_COOKIE } from '@/utilities/events/getCurrentEvent'
 
@@ -33,9 +33,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     depth: 0,
     pagination: false,
   })
-  if (!docs[0]) return new Response('Unknown event', { status: 400 })
-
-  if (!canAccessEvent(user, docs[0].id)) return new Response('Forbidden', { status: 403 })
+  // Only super admins learn that a slug doesn't exist; for everyone else an unknown event
+  // and someone else's event get the same answer.
+  if (!docs[0] && isSuperAdmin(user)) return new Response('Unknown event', { status: 400 })
+  if (!docs[0] || !canAccessEvent(user, docs[0].id)) {
+    return new Response('Forbidden', { status: 403 })
+  }
 
   const secure = (getForwardedProto(req.headers) ?? url.protocol.replace(':', '')) === 'https'
   response.cookies.set(EVENT_PREVIEW_COOKIE, slug, {
