@@ -35,7 +35,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
 
     if (rank === 1) {
       return {
-        bg: 'bg-linear-to-r/srgb from-primary to-primary-deep',
+        bg: 'bg-linear-to-r/srgb from-primary to-primary-deep dark:to-primary',
         text: 'text-primary-foreground',
         scoreColor: 'text-primary-foreground',
         icon: <Trophy className="w-6 h-6" />,
@@ -285,7 +285,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                     {participant.score > 0 && (
                       <div
                         className={`text-2xl font-bold font-display ${
-                          isTop3 ? 'text-current/80' : 'text-muted-foreground'
+                          isTop3 ? 'text-current' : 'text-muted-foreground'
                         }`}
                       >
                         #{displayRank}
@@ -305,7 +305,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       )}
                       {isTied && rank > 1 && participant.score > 0 && (
                         <div
-                          className={`text-xs font-bold uppercase ${isTop3 ? 'text-current/80' : 'text-muted-foreground'}`}
+                          className={`text-xs font-bold uppercase ${isTop3 ? 'text-current' : 'text-muted-foreground'}`}
                         >
                           Tied
                         </div>
@@ -318,7 +318,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                         {participant.score}
                       </div>
                       <div
-                        className={`text-xs uppercase ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                        className={`text-xs uppercase ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                       >
                         Points
                       </div>
@@ -328,7 +328,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       {hasBreakdown && (
                         <ChevronDown
                           className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-180' : ''} ${
-                            isTop3 ? 'text-current/60' : 'text-muted-foreground'
+                            isTop3 ? 'text-current/85' : 'text-muted-foreground'
                           }`}
                         />
                       )}
@@ -364,7 +364,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       {/* Position medals */}
                       <div>
                         <div
-                          className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current/80' : 'text-muted-foreground'}`}
+                          className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current' : 'text-muted-foreground'}`}
                         >
                           Position Awards
                         </div>
@@ -381,7 +381,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               {participant.breakdown?.first || 0}
                             </div>
                             <div
-                              className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                              className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                             >
                               1st Place
                             </div>
@@ -398,7 +398,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               {participant.breakdown?.second || 0}
                             </div>
                             <div
-                              className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                              className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                             >
                               2nd Place
                             </div>
@@ -415,7 +415,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               {participant.breakdown?.third || 0}
                             </div>
                             <div
-                              className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                              className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                             >
                               3rd Place
                             </div>
@@ -427,7 +427,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       {participant.breakdown?.grades && participant.breakdown.grades.length > 0 && (
                         <div>
                           <div
-                            className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current/80' : 'text-muted-foreground'}`}
+                            className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current' : 'text-muted-foreground'}`}
                           >
                             Grade Awards
                           </div>
@@ -445,15 +445,15 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                       }`}
                                     >
                                       <Users
-                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                       />
                                       <span
-                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-current/80' : 'text-foreground'}`}
+                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-current' : 'text-foreground'}`}
                                       >
                                         Group
                                       </span>
                                       <span
-                                        className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                        className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                       >
                                         -
                                       </span>
@@ -479,15 +479,15 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                                       }`}
                                     >
                                       <User
-                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                        className={`w-4 h-4 shrink-0 ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                       />
                                       <span
-                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-current/80' : 'text-foreground'}`}
+                                        className={`text-xs font-semibold shrink-0 ${isTop3 ? 'text-current' : 'text-foreground'}`}
                                       >
                                         Individual
                                       </span>
                                       <span
-                                        className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                        className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                       >
                                         -
                                       </span>
@@ -516,7 +516,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                       {/* Group vs Individual summary */}
                       <div>
                         <div
-                          className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current/80' : 'text-muted-foreground'}`}
+                          className={`text-xs font-bold uppercase mb-2 ${isTop3 ? 'text-current' : 'text-muted-foreground'}`}
                         >
                           Competition Type Summary
                         </div>
@@ -527,10 +527,10 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                           >
                             <div className="flex items-center gap-2 mb-2">
                               <Users
-                                className={`w-4 h-4 ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                className={`w-4 h-4 ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                               />
                               <span
-                                className={`text-xs font-semibold ${isTop3 ? 'text-current/80' : 'text-foreground'}`}
+                                className={`text-xs font-semibold ${isTop3 ? 'text-current' : 'text-foreground'}`}
                               >
                                 Group
                               </span>
@@ -538,7 +538,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                             <div className="space-y-1">
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥇 1st
                                 </span>
@@ -548,7 +548,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               </div>
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥈 2nd
                                 </span>
@@ -558,7 +558,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               </div>
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥉 3rd
                                 </span>
@@ -575,10 +575,10 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                           >
                             <div className="flex items-center gap-2 mb-2">
                               <User
-                                className={`w-4 h-4 ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                className={`w-4 h-4 ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                               />
                               <span
-                                className={`text-xs font-semibold ${isTop3 ? 'text-current/80' : 'text-foreground'}`}
+                                className={`text-xs font-semibold ${isTop3 ? 'text-current' : 'text-foreground'}`}
                               >
                                 Individual
                               </span>
@@ -586,7 +586,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                             <div className="space-y-1">
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥇 1st
                                 </span>
@@ -596,7 +596,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               </div>
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥈 2nd
                                 </span>
@@ -606,7 +606,7 @@ export const MobileScoreboard: React.FC<MobileScoreboardProps> = ({
                               </div>
                               <div className="flex justify-between items-center">
                                 <span
-                                  className={`text-xs ${isTop3 ? 'text-current/60' : 'text-muted-foreground'}`}
+                                  className={`text-xs ${isTop3 ? 'text-current/85' : 'text-muted-foreground'}`}
                                 >
                                   🥉 3rd
                                 </span>

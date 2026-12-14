@@ -106,7 +106,7 @@ const MobileMenuOverlay = ({
 
             {/* Big Screen Display Link */}
             <Link href="/live" onClick={() => setMobileMenuOpen(false)} className="block">
-              <button className="w-full bg-linear-to-r/srgb from-primary to-primary-deep text-primary-foreground px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center justify-between gap-3 shadow-lg hover:shadow-xl transition-all">
+              <button className="w-full bg-linear-to-r/srgb from-primary to-primary-deep dark:to-primary text-primary-foreground px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center justify-between gap-3 shadow-lg hover:shadow-xl transition-all">
                 <div className="flex items-center gap-3">
                   <Tv className="w-5 h-5" />
                   <span>Big Screen Display</span>

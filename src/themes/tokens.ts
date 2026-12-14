@@ -19,6 +19,7 @@ export type ThemeTokenName =
   | 'input'
   | 'ring'
   | 'success'
+  | 'success-foreground'
   | 'warning'
   | 'error'
   | 'header'
@@ -51,6 +52,7 @@ export const TOKEN_NAMES: ThemeTokenName[] = [
   'input',
   'ring',
   'success',
+  'success-foreground',
   'warning',
   'error',
   'header',

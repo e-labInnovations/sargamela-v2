@@ -26,8 +26,18 @@ const ensureContrast = (c: Hsl, against: string, direction: 1 | -1): Hsl => {
   return cur
 }
 
-const STATUS_LIGHT = { success: '196 52% 74%', warning: '34 89% 85%', error: '10 100% 86%' }
-const STATUS_DARK = { success: '196 100% 14%', warning: '34 51% 25%', error: '10 39% 43%' }
+const STATUS_LIGHT = {
+  success: '142 70% 30%',
+  'success-foreground': '0 0% 100%',
+  warning: '34 89% 85%',
+  error: '10 100% 86%',
+}
+const STATUS_DARK = {
+  success: '142 55% 42%',
+  'success-foreground': '222.2 84% 4.9%',
+  warning: '34 51% 25%',
+  error: '10 39% 43%',
+}
 const MEDALS = { gold: '51 100% 50%', silver: '0 0% 75%', bronze: '30 61% 50%' }
 
 type Seeds = { primary: string; accent: string; lightBg: string; darkBg: string }

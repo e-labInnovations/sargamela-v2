@@ -134,9 +134,9 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
             className={cn(
               'text-base sm:text-2xl font-bold',
               programStatus === 'live'
-                ? 'text-primary animate-pulse'
+                ? 'inline-block px-2 rounded bg-success text-success-foreground animate-pulse'
                 : programStatus === 'upcoming'
-                  ? 'text-foreground animate-pulse'
+                  ? 'inline-block px-2 rounded bg-warning text-foreground animate-pulse'
                   : 'text-muted-foreground',
             )}
           >

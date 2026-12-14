@@ -28,3 +28,20 @@ The site derives every other colour (cards, borders, muted text, text on primary
 ## What is not themed
 
 The big-screen live display (`/live`) and the admin panel keep their own fixed colours. Gold, silver and bronze are used only for 1st, 2nd and 3rd place markers, in every theme.
+
+## AI-made themes
+
+In Event Settings, Appearance tab, the "Make a theme with AI" panel lets you create a brand new look with ChatGPT or any similar AI.
+
+1. Optionally describe the style (for example "green and gold, Kerala festival, calm").
+2. Click **Copy prompt** and paste it into the AI. The prompt names every colour the site uses, in light and dark, and asks for JSON only.
+3. Paste the AI's reply into **Paste the AI response** (extra text and code fences around the JSON are fine) and click **Preview**.
+4. Preview lists problems, automatic fixes and notes, then shows a light and a dark mock of the site. Colours may be hex (`#rgb` or `#rrggbb`) or `H S% L%`.
+   - Missing colours (or a whole missing dark mode) are derived from the pasted primary and background.
+   - Text colours that fail the 4.5:1 contrast rule are adjusted automatically; the list says which.
+   - Unknown or invalid values are ignored with a note, so nothing unsafe reaches the page.
+5. Click **Use this theme**, then **Save**. The theme preset becomes "Pasted theme (AI)". Contrast is enforced again when the site renders. If the stored theme is ever invalid the site falls back to Classic.
+
+To change it later, paste a new reply and apply it. Choosing another preset keeps the stored pasted theme but ignores it.
+
+The `success` colour (first place in the pivot table, the Live status) should stay green in every theme; if the AI leaves it out, a green is derived.

@@ -22,7 +22,7 @@ export const MobileNews: React.FC<MobileNewsProps> = ({ flashNews, scrollNews })
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-linear-to-r/srgb from-primary to-primary-deep rounded-lg shadow-lg overflow-hidden"
+          className="bg-linear-to-r/srgb from-primary to-primary-deep dark:to-primary rounded-lg shadow-lg overflow-hidden"
         >
           <div className="p-4">
             <div className="flex items-center gap-2 mb-3">

@@ -16,6 +16,8 @@ const pairs = (t: TokenSet): [string, string, string][] => [
   ['card-foreground/card', t['card-foreground'], t.card],
   ['primary-foreground/primary', t['primary-foreground'], t.primary],
   ['muted-foreground/background', t['muted-foreground'], t.background],
+  ['accent-foreground/accent', t['accent-foreground'], t.accent],
+  ['success-foreground/success', t['success-foreground'], t.success],
 ]
 
 const expectContrast = (t: TokenSet, label: string) => {
@@ -28,6 +30,14 @@ describe('theme presets', () => {
   it.each(PRESET_IDS)('%s meets contrast in light and dark', (id) => {
     expectContrast(PRESETS[id].light, `${id} light`)
     expectContrast(PRESETS[id].dark, `${id} dark`)
+  })
+
+  it.each(PRESET_IDS)('%s success is green in light and dark', (id) => {
+    for (const set of [PRESETS[id].light, PRESETS[id].dark]) {
+      const [h] = set.success.split(' ').map(parseFloat)
+      expect(h).toBeGreaterThanOrEqual(100)
+      expect(h).toBeLessThanOrEqual(160)
+    }
   })
 
   it('classic light keeps today background/foreground', () => {
@@ -210,6 +220,28 @@ describe('buildThemePrompt', () => {
 })
 
 describe('parsePastedTheme', () => {
+  it('derives a readable green success when none is given, and fixes a bad success-foreground', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme({
+      name: 'x',
+      light: { primary: '#6d28d9', background: '#ffffff' },
+      dark: {
+        primary: '#a78bfa',
+        background: '#0b0714',
+        success: '#22c55e',
+        'success-foreground': '#25c75f',
+      },
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    for (const set of [r.theme.light, r.theme.dark]) {
+      expectContrast(set, 'pasted')
+      const h = parseFloat(set.success.split(' ')[0]!)
+      expect(h).toBeGreaterThanOrEqual(100)
+      expect(h).toBeLessThanOrEqual(160)
+    }
+  })
+
   const full = () => {
     const t = PRESETS.emerald
     const hexOf = (set: TokenSet) => set

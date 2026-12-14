@@ -38,9 +38,9 @@ export const MobilePivotTable: React.FC<MobilePivotTableProps> = ({
         {/* Table Header - Scrollable */}
         <div className="overflow-x-auto">
           <table className="w-full">
-            <thead className="bg-primary-deep text-primary-foreground">
+            <thead className="bg-primary-deep dark:bg-primary text-primary-foreground">
               <tr>
-                <th className="sticky left-0 z-10 bg-primary-deep px-3 py-3 text-left font-malayalam font-bold text-sm border-r border-primary-foreground/20 shadow-[2px_0_5px_rgba(0,0,0,0.2)]">
+                <th className="sticky left-0 z-10 bg-primary-deep dark:bg-primary px-3 py-3 text-left font-malayalam font-bold text-sm border-r border-primary-foreground/20 shadow-[2px_0_5px_rgba(0,0,0,0.2)]">
                   {participantLabel}
                 </th>
                 {data.headers.map((header, idx) => (
@@ -74,7 +74,7 @@ export const MobilePivotTable: React.FC<MobilePivotTableProps> = ({
                       key={valIdx}
                       className={`px-2 py-2 text-center font-mono border-r border-border ${
                         row.firsts?.[valIdx]
-                          ? 'bg-success text-foreground font-bold text-base'
+                          ? 'bg-success text-success-foreground font-bold text-base'
                           : 'text-foreground text-sm'
                       }`}
                     >

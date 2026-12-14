@@ -54,6 +54,7 @@
   --color-secondary: hsl(var(--secondary));
   --color-secondary-foreground: hsl(var(--secondary-foreground));
   --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
   --color-error: hsl(var(--error));
   --color-warning: hsl(var(--warning));
   --color-header: hsl(var(--header));
@@ -168,7 +169,8 @@
 
     --radius: 0.2rem;
 
-    --success: 196 52% 74%;
+    --success: 142 70% 30%;
+    --success-foreground: 0 0% 100%;
     --warning: 34 89% 85%;
     --error: 10 100% 86%;
 
@@ -208,7 +210,8 @@
     --input: 217.2 32.6% 17.5%;
     --ring: 212.7 26.8% 83.9%;
 
-    --success: 196 100% 14%;
+    --success: 142 55% 42%;
+    --success-foreground: 222.2 84% 4.9%;
     --warning: 34 51% 25%;
     --error: 10 39% 43%;
 

@@ -86,6 +86,7 @@ const READABLE_PAIRS: [ThemeTokenName, ThemeTokenName][] = [
   ['secondary-foreground', 'secondary'],
   ['muted-foreground', 'background'],
   ['accent-foreground', 'accent'],
+  ['success-foreground', 'success'],
   ['header-foreground', 'header'],
 ]
 
@@ -93,13 +94,15 @@ const READABLE_PAIRS: [ThemeTokenName, ThemeTokenName][] = [
 const fixForeground = (fg: string, bg: string): string => {
   const f = parseTriplet(fg)!
   const b = parseTriplet(bg)!
-  const dir = b.l > 50 ? -1 : 1
-  let cur: Hsl = { ...f }
-  for (let i = 0; i < 100 && contrastRatio(formatHsl(cur), bg) < 4.5; i++) {
-    cur = { ...cur, l: Math.min(100, Math.max(0, cur.l + dir)) }
+  const first = b.l > 50 ? -1 : 1
+  for (const dir of [first, -first]) {
+    let cur: Hsl = { ...f }
+    for (let i = 0; i < 100 && contrastRatio(formatHsl(cur), bg) < 4.5; i++) {
+      cur = { ...cur, l: Math.min(100, Math.max(0, cur.l + dir)) }
+    }
+    if (contrastRatio(formatHsl(cur), bg) >= 4.5) return formatHsl(cur)
   }
-  if (contrastRatio(formatHsl(cur), bg) >= 4.5) return formatHsl(cur)
-  return dir === -1 ? '0 0% 0%' : '0 0% 100%'
+  return contrastRatio('0 0% 0%', bg) >= contrastRatio('0 0% 100%', bg) ? '0 0% 0%' : '0 0% 100%'
 }
 
 const parseMode = (

@@ -45,9 +45,11 @@ const Header = ({
             ></div>
             <span
               className={
-                programStatus === 'live' || programStatus === 'upcoming'
-                  ? 'font-bold text-header-foreground'
-                  : 'text-header-foreground/70'
+                programStatus === 'live'
+                  ? 'font-bold px-1.5 rounded bg-success text-success-foreground'
+                  : programStatus === 'upcoming'
+                    ? 'font-bold px-1.5 rounded bg-warning text-foreground'
+                    : 'text-header-foreground/70'
               }
             >
               {programStatus.charAt(0).toUpperCase() + programStatus.slice(1)}
@@ -64,7 +66,7 @@ const Header = ({
             className={cn(
               'flex items-center gap-1 px-2 py-1 rounded-md transition-colors',
               isUpdating
-                ? 'bg-success text-foreground'
+                ? 'bg-success text-success-foreground'
                 : 'bg-muted text-muted-foreground hover:bg-muted/70',
             )}
           >
