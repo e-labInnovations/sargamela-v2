@@ -15,6 +15,10 @@ import { migrations } from './migrations'
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
+const isBuildPhase =
+  process.env.NEXT_PHASE === 'phase-production-build' ||
+  process.env.PAYLOAD_DISABLE_PROD_MIGRATIONS === 'true'
+
 export default buildConfig({
   admin: {
     components: {
@@ -72,9 +76,10 @@ export default buildConfig({
     pool: {
       connectionString: process.env.DATABASE_URL || '',
     },
-    // Run migrations only when the server starts, never during `next build` (which also sets
-    // NODE_ENV=production and loads Payload for static params): the old site is still serving then.
-    prodMigrations: process.env.NEXT_PHASE === 'phase-production-build' ? undefined : migrations,
+    // Run migrations only when the server starts, never during `next build` (CI builds have no
+    // database; the old site is still serving on a VPS build). PAYLOAD_DISABLE_PROD_MIGRATIONS
+    // lets any other no-database context opt out too.
+    prodMigrations: isBuildPhase ? undefined : migrations,
   }),
   collections: collections,
   cors: [getServerSideURL()].filter(Boolean),

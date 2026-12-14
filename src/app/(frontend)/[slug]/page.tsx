@@ -23,26 +23,7 @@ import {
   getEventFallbackURL,
 } from '@/utilities/events/getEventSettings'
 
-export async function generateStaticParams() {
-  const payload = await getPayload({ config: configPromise })
-  const pages = await payload.find({
-    collection: 'pages',
-    draft: false,
-    limit: 1000,
-    overrideAccess: false,
-    pagination: false,
-    select: {
-      slug: true,
-    },
-  })
-
-  // Pages are per event, so the same slug can exist in several events.
-  const slugs = new Set(
-    (pages.docs ?? []).map(({ slug }) => slug).filter((slug) => slug && slug !== 'home'),
-  )
-
-  return Array.from(slugs, (slug) => ({ slug }))
-}
+export const dynamic = 'force-dynamic'
 
 type Args = {
   params: Promise<{
