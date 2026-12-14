@@ -96,20 +96,20 @@
 
   &__field-wrapper {
     // Remove default label and styling from the relationship field
-    :global(.field-type-relationship) {
+    .field-type-relationship {
       margin: 0;
 
-      :global(.field__label) {
+      .field__label {
         display: none;
       }
 
-      :global(.field__error) {
+      .field__error {
         margin-top: var(--base);
       }
     }
 
     // Style the select dropdown
-    :global(.rs__control) {
+    .rs__control {
       border: 1px solid var(--theme-elevation-400);
       background: var(--theme-elevation-0);
 
@@ -118,17 +118,17 @@
       }
     }
 
-    :global(.rs__control--is-focused) {
+    .rs__control--is-focused {
       border-color: var(--theme-success-500);
       box-shadow: 0 0 0 1px var(--theme-success-500);
     }
 
-    :global(.rs__placeholder) {
+    .rs__placeholder {
       color: var(--theme-elevation-600);
       font-style: italic;
     }
 
-    :global(.rs__single-value) {
+    .rs__single-value {
       color: var(--theme-text);
       font-weight: 500;
     }
