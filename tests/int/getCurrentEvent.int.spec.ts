@@ -84,7 +84,7 @@ describe('getCurrentEvent', () => {
     const email = `${uniqueSlug('admin')}@example.test`
     const user = await payload.create({
       collection: 'users',
-      data: { email, password: 'test-password-123' } as never,
+      data: { email, password: 'test-password-123', role: 'super-admin' } as never,
     })
     try {
       const { token } = await payload.login({

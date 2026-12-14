@@ -818,6 +818,13 @@ export interface Form {
 export interface User {
   id: string;
   name?: string | null;
+  role: 'super-admin' | 'event-admin';
+  tenants?:
+    | {
+        tenant: string | Event;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1663,6 +1670,13 @@ export interface MediaSelect<T extends boolean = true> {
  */
 export interface UsersSelect<T extends boolean = true> {
   name?: T;
+  role?: T;
+  tenants?:
+    | T
+    | {
+        tenant?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   email?: T;

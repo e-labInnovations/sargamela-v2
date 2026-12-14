@@ -26,7 +26,7 @@ describe('preview-event route', () => {
     userId = (
       await payload.create({
         collection: 'users',
-        data: { email, password: 'test-password-123' } as never,
+        data: { email, password: 'test-password-123', role: 'super-admin' } as never,
       })
     ).id
     token = (

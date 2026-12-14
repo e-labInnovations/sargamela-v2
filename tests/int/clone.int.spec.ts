@@ -18,7 +18,7 @@ const setLocked = (id: string, locked: boolean) =>
 
 const makeReq = async (user: boolean = true): Promise<PayloadRequest> =>
   createLocalReq(
-    { user: user ? ({ id: 'tester', collection: 'users' } as never) : undefined },
+    { user: user ? ({ id: 'tester', collection: 'users', role: 'super-admin' } as never) : undefined },
     payload,
   )
 

@@ -33,7 +33,7 @@ describe('bulk import (import-export plugin)', () => {
     } else {
       const created = await payload.create({
         collection: 'users',
-        data: { email: `import-${uniqueSlug('u')}@example.com`, password: 'test-password-1' },
+        data: { email: `import-${uniqueSlug('u')}@example.com`, password: 'test-password-1', role: 'super-admin' },
       })
       userId = created.id
     }
