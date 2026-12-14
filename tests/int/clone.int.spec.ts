@@ -167,7 +167,8 @@ describe('clone event', () => {
     }
 
     const settings = await payload.find({ collection: 'eventSettings', where, depth: 0 })
-    expect(settings.docs[0]?.festName).toBe('Fest of clone-src')
+    // The fest name follows the new event's name; the rest of the settings are copied.
+    expect(settings.docs[0]?.festName).toBe('Cloned')
     expect(settings.docs[0]?.gradeSystem?.[0]?.key).toBe('a')
     expect(settings.docs[0]?.theme?.preset).toBe('custom')
     expect(settings.docs[0]?.theme?.custom?.primary).toBe('#112233')

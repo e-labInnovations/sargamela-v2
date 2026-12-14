@@ -125,10 +125,12 @@ export const cloneEvent = async ({
     return String(created.id)
   }
 
-  for (const collection of ['eventSettings', 'eventSeo'] as const) {
-    for (const doc of await findAll(collection)) {
-      await create(collection, copyData(doc, tenant, {}))
-    }
+  // The copied fest name would still name the source event; use the new event's name instead.
+  for (const doc of await findAll('eventSettings')) {
+    await create('eventSettings', { ...copyData(doc, tenant, {}), festName: name })
+  }
+  for (const doc of await findAll('eventSeo')) {
+    await create('eventSeo', copyData(doc, tenant, {}))
   }
 
   const categories: IdMap = new Map()
