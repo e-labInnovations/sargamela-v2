@@ -26,13 +26,17 @@ The repo is public, so the server downloads the build with plain `curl`. No toke
 and no server access is stored in GitHub.
 
 Sections 2 to 8 are one-time setup on the VPS: do them once, before the first deploy. None of
-them stops the running site.
+them stops the running site. They only work **after the CI/CD branch is merged to `main` and
+the first `build` run on `main` has finished** (check the Actions tab, and that the
+`deploy-latest` release has a `sargamela-<sha>.tar.gz` asset): section 7 downloads `deploy.sh`
+from `main`, and section 10 downloads a build from `deploy-latest`. Sections 2 to 6 can be done
+earlier.
 
 ## 2. Check the server
 
 ```bash
 uname -m              # must print x86_64
-node --version        # must be v24.22.3 or newer
+node --version        # must be v24.22.3 or newer (24.24.0, from .nvmrc, is recommended)
 pm2 --version
 python3 --version
 pg_dump --version
@@ -59,8 +63,7 @@ psql --version
 ## 3. Create the folders
 
 ```bash
-cd /www/wwwroot/sargamela.elabins.com
-mkdir -p app/releases app/shared/media app/shared/logs app/shared/backups
+mkdir -p /www/wwwroot/sargamela.elabins.com/app/{releases,shared/{media,logs,backups}}
 ```
 
 The layout is:
@@ -81,6 +84,7 @@ app/
 ## 4. Copy the settings file
 
 ```bash
+cd /www/wwwroot/sargamela.elabins.com
 cp sargamela-v2/.env app/shared/.env
 echo 'MEDIA_DIR=/www/wwwroot/sargamela.elabins.com/app/shared/media' >> app/shared/.env
 chmod 600 app/shared/.env
@@ -94,11 +98,12 @@ Check with `tail -n 3 app/shared/.env` (do not paste the output anywhere: it hol
 fix it with `nano` if needed.
 
 `NEXT_PUBLIC_SERVER_URL` is **not** read from this file at runtime: it is fixed when GitHub builds
-(section 9).
+(section 8).
 
 ## 5. Copy the uploaded images
 
 ```bash
+cd /www/wwwroot/sargamela.elabins.com
 cp -a sargamela-v2/public/media/. app/shared/media/
 find sargamela-v2/public/media -type f | wc -l
 find app/shared/media -type f | wc -l
@@ -106,22 +111,23 @@ find app/shared/media -type f | wc -l
 
 The two numbers must be equal. The old folder is left alone, so the current site keeps working.
 
-If people upload images between now and the first deploy, run the `cp -a` line again right
-before the first deploy (it is safe to repeat).
+This first copy is a head start. The final copy is repeated in section 10, right before the first
+deploy and after admins stopped editing, so uploads made in the gap are not lost.
 
-## 6. Save the old process details and stop it restarting by itself
+## 6. Save the old process details
 
 ```bash
+pm2 ls
+cd /www/wwwroot/sargamela.elabins.com
 pm2 describe sargamela > app/shared/old-process.txt
 ```
 
-This is your note of how the site runs today, for going back (section 11).
+`pm2 ls` shows the real name of the process that serves the site. It should be `sargamela`.
+If it has another name, use that name in `pm2 describe` above, and see section 10 (the deploy
+script only replaces an app called `sargamela`).
 
-If the site was created in aaPanel as a **Node project** (Website -> Node project), aaPanel can
-start it again by itself, and it would fight the new process for port 3000. Open the project in
-aaPanel and stop it there, and switch off any auto-start / daemon option for it. Do **not**
-delete the project: you want it for going back. The other pm2 apps (`Node-RED elabins ...`,
-`dafit-canvas`, `hope`) are never touched by any of this.
+`old-process.txt` is your note of how the site runs today, for going back (section 11). The other
+pm2 apps (`Node-RED elabins ...`, `dafit-canvas`, `hope`) are never touched by any of this.
 
 nginx stays as it is: `location /` already proxies to `http://127.0.0.1:3000`, and the new
 process listens there too.
@@ -129,8 +135,8 @@ process listens there too.
 ## 7. Put `deploy.sh` on the server
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/e-labInnovations/sargamela-v2/main/scripts/deploy.sh -o app/deploy.sh
-chmod +x app/deploy.sh
+curl -fsSL https://raw.githubusercontent.com/e-labInnovations/sargamela-v2/main/scripts/deploy.sh -o /www/wwwroot/sargamela.elabins.com/app/deploy.sh
+chmod +x /www/wwwroot/sargamela.elabins.com/app/deploy.sh
 ```
 
 Run the same two lines again whenever you want the newest version of the script. The script
@@ -168,8 +174,27 @@ deploy waits for before it says the site is healthy.
 
 ## 10. First deploy
 
-Do this at a quiet time. The site is down for the few seconds between stopping the old process
-and the new one answering.
+Do this at a quiet time, after the go-live database steps (section 9) and with admin edits
+frozen. The site stays up until the deploy itself, and is down only for the few seconds between
+the old process being stopped and the new one answering. Before you run it:
+
+1. **Final media sync** (safe to repeat):
+
+   ```bash
+   cd /www/wwwroot/sargamela.elabins.com
+   cp -a sargamela-v2/public/media/. app/shared/media/
+   find sargamela-v2/public/media -type f | wc -l
+   find app/shared/media -type f | wc -l     # must be equal (or higher, never lower)
+   ```
+
+2. **If aaPanel manages the site** as a Node project (Website -> Node project), switch off its
+   auto-start / daemon option now, so aaPanel does not start the old site again on port 3000.
+   Do not stop or delete the project: the site is still running, and you want the project for
+   going back. If `pm2 ls` showed a name other than `sargamela`, delete that one process
+   yourself right before deploying (`pm2 delete <that name>`): the new app is always started
+   under the name `sargamela` (from `ecosystem.config.cjs`). Never `pm2 delete all`.
+
+Then:
 
 ```bash
 cd /www/wwwroot/sargamela.elabins.com/app
