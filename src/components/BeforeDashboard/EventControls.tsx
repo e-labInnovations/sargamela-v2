@@ -7,7 +7,14 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { cloneEvent, openWithEventSelected, slugify } from '@/components/Admin/eventAdmin/clone'
 import type { User } from '@/payload-types'
 
-type EventRow = { id: string; name: string; slug: string; isActive?: boolean | null; locked?: boolean | null }
+type EventRow = {
+  id: string
+  name: string
+  slug: string
+  description?: string | null
+  isActive?: boolean | null
+  locked?: boolean | null
+}
 
 const baseClass = 'event-controls'
 
@@ -24,7 +31,7 @@ export const EventControls: React.FC = () => {
   const load = useCallback(async () => {
     try {
       const res = await fetch(
-        '/api/events?limit=200&depth=0&sort=-createdAt&select[name]=true&select[slug]=true&select[isActive]=true&select[locked]=true',
+        '/api/events?limit=200&depth=0&sort=-createdAt&select[name]=true&select[slug]=true&select[description]=true&select[isActive]=true&select[locked]=true',
         { credentials: 'include' },
       )
       if (!res.ok) throw new Error(String(res.status))
@@ -103,12 +110,15 @@ const ActiveEventCard: React.FC<{ events: EventRow[]; onChanged: () => Promise<v
           <strong>{active.name}</strong>
           {active.locked ? <span className={`${baseClass}__badge`}>Locked</span> : null}
         </div>
-      ) : (
+      ) : null}
+      {active?.description ? (
+        <p className={`${baseClass}__description`}>{active.description}</p>
+      ) : null}
+      {active ? null : (
         <p className={`${baseClass}__warn`}>
           No event is live. Visitors see “No event is live right now”.
         </p>
       )}
-
       {active ? (
         <div className={`${baseClass}__links`}>
           <a href="/" target="_blank" rel="noreferrer">
@@ -149,6 +159,9 @@ const ActiveEventCard: React.FC<{ events: EventRow[]; onChanged: () => Promise<v
               ))}
             </select>
           </label>
+          {chosen?.description ? (
+            <p className={`${baseClass}__description`}>{chosen.description}</p>
+          ) : null}
           {chosen ? (
             <a
               className={`${baseClass}__preview`}
@@ -179,6 +192,7 @@ const NewEventCard: React.FC<{ events: EventRow[] }> = ({ events }) => {
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugTouched, setSlugTouched] = useState(false)
+  const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
 
   if (events.length === 0) {
@@ -202,7 +216,7 @@ const NewEventCard: React.FC<{ events: EventRow[] }> = ({ events }) => {
     const trimmed = name.trim()
     if (!source || !trimmed || !slug.trim()) return
     setBusy(true)
-    const result = await cloneEvent(source, trimmed, slug.trim())
+    const result = await cloneEvent(source, trimmed, slug.trim(), description.trim() || undefined)
     if (!result.ok) {
       toast.error(result.message)
       setBusy(false)
@@ -255,6 +269,16 @@ const NewEventCard: React.FC<{ events: EventRow[] }> = ({ events }) => {
             title="Lowercase letters, numbers and hyphens"
             disabled={busy}
             required
+          />
+        </label>
+        <label className={`${baseClass}__label`}>
+          Description <span className={`${baseClass}__optional`}>(optional)</span>
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Venue, dates, or what's different this year"
+            rows={2}
+            disabled={busy}
           />
         </label>
         <div className={`${baseClass}__actions`}>

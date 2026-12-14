@@ -81,11 +81,14 @@ export const cloneEvent = async ({
   sourceEventId,
   name,
   slug,
+  description,
 }: {
   req: PayloadRequest
   sourceEventId: string
   name: string
   slug: string
+  /** Optional admin note for the new event; the source's description is not copied. */
+  description?: string | null
 }): Promise<Event> => {
   const { payload } = req
   const context = { disableRevalidate: true }
@@ -95,7 +98,7 @@ export const cloneEvent = async ({
 
   const event = await payload.create({
     collection: 'events',
-    data: { name, slug, isActive: false, locked: false, domains: [] },
+    data: { name, slug, description: description || null, isActive: false, locked: false, domains: [] },
     context,
     req,
   })

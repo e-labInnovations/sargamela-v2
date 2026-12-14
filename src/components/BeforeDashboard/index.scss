@@ -82,7 +82,8 @@
     font-weight: 600;
 
     select,
-    input {
+    input,
+    textarea {
       font: inherit;
       font-weight: 400;
       padding: 8px 10px;
@@ -100,6 +101,17 @@
     .btn {
       margin: 0;
     }
+  }
+
+  &__optional {
+    font-weight: 400;
+    color: var(--theme-elevation-500);
+  }
+
+  &__description {
+    margin: 0;
+    white-space: pre-line;
+    color: var(--theme-elevation-700);
   }
 
   &__muted,

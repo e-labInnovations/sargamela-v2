@@ -236,6 +236,10 @@ export interface Event {
    */
   name: string;
   /**
+   * Optional note for admins, e.g. venue, dates or what makes this year different
+   */
+  description?: string | null;
+  /**
    * Unique identifier of the event, e.g. "sargamela-2026-27"
    */
   slug: string;
@@ -1802,6 +1806,7 @@ export interface CompetitionItemsSelect<T extends boolean = true> {
  */
 export interface EventsSelect<T extends boolean = true> {
   name?: T;
+  description?: T;
   slug?: T;
   domains?:
     | T

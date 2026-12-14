@@ -10,19 +10,25 @@ export const CLONE_ERROR_MESSAGES: Record<string, string> = {
   'slug-taken': 'An event with that slug already exists.',
   'invalid-slug': 'The slug may only contain lowercase letters, numbers and hyphens.',
   'name-required': 'A name is required.',
+  'invalid-description': 'The description must be text.',
   'clone-failed': 'Cloning failed. Nothing was created.',
 }
 
 export type CloneResult = { ok: true; id: string } | { ok: false; message: string }
 
 /** POSTs to the clone endpoint (super admins only) and maps its error codes to messages. */
-export async function cloneEvent(sourceId: string, name: string, slug: string): Promise<CloneResult> {
+export async function cloneEvent(
+  sourceId: string,
+  name: string,
+  slug: string,
+  description?: string,
+): Promise<CloneResult> {
   try {
     const res = await fetch(`/api/events/${sourceId}/clone`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, slug }),
+      body: JSON.stringify({ name, slug, ...(description ? { description } : {}) }),
     })
     const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
     if (!res.ok || !body.id) {

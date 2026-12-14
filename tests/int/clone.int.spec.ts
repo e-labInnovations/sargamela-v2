@@ -243,6 +243,37 @@ describe('clone event', () => {
     expect(event.name).toBe('Via endpoint')
   })
 
+  it('endpoint stores an optional description, trimmed', async () => {
+    const source = await seedSource('clone-desc')
+    const withDesc = await callEndpoint(source.event.id, {
+      name: 'With description',
+      slug: uniqueSlug('clone-desc-a'),
+      description: '  Venue: Farook College  ',
+    })
+    expect(withDesc.status).toBe(201)
+    const a = (await withDesc.json()) as { id: string }
+    createdEventIds.push(a.id)
+    expect((await payload.findByID({ collection: 'events', id: a.id })).description).toBe(
+      'Venue: Farook College',
+    )
+
+    const without = await callEndpoint(source.event.id, {
+      name: 'Without description',
+      slug: uniqueSlug('clone-desc-b'),
+    })
+    const b = (await without.json()) as { id: string }
+    createdEventIds.push(b.id)
+    expect((await payload.findByID({ collection: 'events', id: b.id })).description ?? null).toBeNull()
+
+    const bad = await callEndpoint(source.event.id, {
+      name: 'Bad description',
+      slug: uniqueSlug('clone-desc-c'),
+      description: 42,
+    })
+    expect(bad.status).toBe(400)
+    expect(((await bad.json()) as { error: string }).error).toBe('invalid-description')
+  })
+
   it('endpoint requires a user', async () => {
     const source = await seedSource('clone-401')
     const before = await counts()

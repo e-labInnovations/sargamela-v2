@@ -64,6 +64,13 @@ export const Events: CollectionConfig<'events'> = {
       },
     },
     {
+      name: 'description',
+      type: 'textarea',
+      admin: {
+        description: 'Optional note for admins, e.g. venue, dates or what makes this year different',
+      },
+    },
+    {
       name: 'slug',
       access: { create: superAdminField, update: superAdminField },
       type: 'text',

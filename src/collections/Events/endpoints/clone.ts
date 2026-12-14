@@ -9,7 +9,7 @@ import { cloneEvent } from '../cloneEvent'
 const SLUG_PATTERN = /^[a-z0-9-]+$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** `POST /api/events/:id/clone` with `{ name, slug }`. Runs the whole clone in one transaction. */
+/** `POST /api/events/:id/clone` with `{ name, slug, description? }`. Runs the whole clone in one transaction. */
 export const cloneEventHandler: PayloadHandler = async (req) => {
   if (!req.user) return Response.json({ error: 'unauthorized' }, { status: 401 })
   if (!isSuperAdmin(req.user as User)) return Response.json({ error: 'forbidden' }, { status: 403 })
@@ -29,12 +29,19 @@ export const cloneEventHandler: PayloadHandler = async (req) => {
   } catch {
     body = undefined
   }
-  const { name, slug } = (body ?? {}) as { name?: unknown; slug?: unknown }
+  const { name, slug, description } = (body ?? {}) as {
+    name?: unknown
+    slug?: unknown
+    description?: unknown
+  }
   if (typeof name !== 'string' || name.trim() === '') {
     return Response.json({ error: 'name-required' }, { status: 400 })
   }
   if (typeof slug !== 'string' || !SLUG_PATTERN.test(slug)) {
     return Response.json({ error: 'invalid-slug' }, { status: 400 })
+  }
+  if (description !== undefined && description !== null && typeof description !== 'string') {
+    return Response.json({ error: 'invalid-description' }, { status: 400 })
   }
 
   const taken = await req.payload.count({
@@ -53,7 +60,13 @@ export const cloneEventHandler: PayloadHandler = async (req) => {
 
   try {
     await initTransaction(req)
-    const event = await cloneEvent({ req, sourceEventId, name: name.trim(), slug })
+    const event = await cloneEvent({
+      req,
+      sourceEventId,
+      name: name.trim(),
+      slug,
+      description: typeof description === 'string' ? description.trim() : null,
+    })
     await commitTransaction(req)
     return Response.json({ id: event.id, slug: event.slug }, { status: 201 })
   } catch (error) {
