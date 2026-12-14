@@ -1,0 +1,6 @@
+// The breadcrumb "home" slot is 18px by default, too small for the fest logo.
+.step-nav__home {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+}

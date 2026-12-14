@@ -6,16 +6,16 @@ export const AdminLogo: React.FC = () => (
   <img
     src="/logo.png"
     alt="Madrasa Sargamela"
-    width={200}
-    height={195}
+    width={120}
+    height={117}
     style={{
       display: 'block',
-      width: 200,
+      width: 120,
       height: 'auto',
       margin: '0 auto',
-      padding: 16,
+      padding: 12,
       background: '#fff',
-      borderRadius: 16,
+      borderRadius: 14,
       boxSizing: 'content-box',
     }}
   />

@@ -1,21 +1,22 @@
 import React from 'react'
 
-/** Small mark shown in the Payload admin nav and header. */
+/** Small square mark in the Payload admin nav and header; fills the slot Payload gives it. */
 export const AdminIcon: React.FC = () => (
   /* eslint-disable-next-line @next/next/no-img-element */
   <img
     src="/icon.png"
     alt="Madrasa Sargamela"
-    width={32}
-    height={32}
+    width={28}
+    height={28}
     style={{
       display: 'block',
-      width: 32,
-      height: 32,
+      width: '100%',
+      height: '100%',
+      aspectRatio: '1 / 1',
       objectFit: 'contain',
-      padding: 3,
+      padding: 2,
       background: '#fff',
-      borderRadius: 8,
+      borderRadius: 6,
       boxSizing: 'border-box',
     }}
   />

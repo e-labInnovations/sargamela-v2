@@ -3,18 +3,7 @@
 import { Button, toast, useAuth, useDocumentInfo } from '@payloadcms/ui'
 import React, { useState } from 'react'
 
-const slugify = (value: string): string =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-
-const ERROR_MESSAGES: Record<string, string> = {
-  'slug-taken': 'An event with that slug already exists.',
-  'invalid-slug': 'The slug may only contain lowercase letters, numbers and hyphens.',
-  'name-required': 'A name is required.',
-  'clone-failed': 'Cloning failed. Nothing was created.',
-}
+import { cloneEvent, slugify } from './eventAdmin/clone'
 
 /** Admin button on the event edit view: copies the event (without results) into a new one. */
 export const CloneEventButton: React.FC = () => {
@@ -31,26 +20,15 @@ export const CloneEventButton: React.FC = () => {
     if (!slug) return
 
     setBusy(true)
-    try {
-      const res = await fetch(`/api/events/${id}/clone`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, slug }),
-      })
-      const body = (await res.json().catch(() => ({}))) as { id?: string; error?: string }
-      if (!res.ok || !body.id) {
-        toast.error(ERROR_MESSAGES[body.error ?? ''] ?? 'Cloning failed.')
-        return
-      }
-      toast.success(`Created "${name}"`)
-      // Full reload so the tenant picker lists the new event.
-      window.location.assign(`/admin/collections/events/${body.id}`)
-    } catch {
-      toast.error('Cloning failed.')
-    } finally {
+    const result = await cloneEvent(String(id), name, slug)
+    if (!result.ok) {
+      toast.error(result.message)
       setBusy(false)
+      return
     }
+    toast.success(`Created "${name}"`)
+    // Full reload so the tenant picker lists the new event.
+    window.location.assign(`/admin/collections/events/${result.id}`)
   }
 
   return (
