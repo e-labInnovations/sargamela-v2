@@ -32,9 +32,9 @@ export const multiTenant = multiTenantPlugin<Config>({
   // Admins must see every event (to switch the active one, lock or clone), not only the
   // event currently selected in the tenant selector.
   useTenantsListFilter: false,
-  // The plugin's cleanup cascades deletes outside the request transaction and queries a
-  // users `tenants` field we don't have. Events with data are refused instead
-  // (see `preventDeleteWithData`).
+  // The plugin's cleanup cascades deletes outside the request transaction. Events with data
+  // are refused instead (see `preventDeleteWithData`), and the event is removed from users'
+  // `tenants` inside the request transaction (see `unassignEventFromUsers`).
   cleanupAfterTenantDelete: false,
   // The plugin calls an event a "tenant" in its admin labels.
   i18n: {

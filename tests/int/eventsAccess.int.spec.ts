@@ -106,4 +106,18 @@ describe('events collection access', () => {
     })
     await payload.delete({ collection: 'events', id: created.id, ...asSuper() })
   })
+
+  it('super admin deletes an empty event still assigned to an event admin', async () => {
+    const doomed = (await createTestEvent(payload, { slug: uniqueSlug('acc-doomed') })).id
+    const assigned = await createTestUser(payload, { role: 'event-admin', events: [a, doomed] })
+    userIds.push(assigned.id)
+
+    await payload.delete({ collection: 'events', id: doomed, ...asSuper() })
+
+    const after = await payload.findByID({ collection: 'users', id: assigned.id, depth: 0 })
+    const tenantIds = (after.tenants ?? []).map((row) =>
+      typeof row.tenant === 'object' ? row.tenant?.id : row.tenant,
+    )
+    expect(tenantIds).toEqual([a])
+  })
 })

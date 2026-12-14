@@ -8,6 +8,7 @@ import { ensureSingleActive, ensureSingleActiveAfterOperation } from './hooks/en
 import { normalizeDomains } from './hooks/normalizeDomains'
 import { preventDeleteWithData } from './hooks/preventDeleteWithData'
 import { revalidateEventsAfterChange, revalidateEventsAfterDelete } from './hooks/revalidateEvents'
+import { unassignEventFromUsers } from './hooks/unassignEventFromUsers'
 
 const assignedEventsOnly: Access = ({ req: { user } }) => {
   if (!user) return false
@@ -41,7 +42,7 @@ export const Events: CollectionConfig<'events'> = {
     afterChange: [ensureSingleActive, revalidateEventsAfterChange],
     afterOperation: [ensureSingleActiveAfterOperation],
     afterDelete: [revalidateEventsAfterDelete],
-    beforeDelete: [preventDeleteWithData],
+    beforeDelete: [preventDeleteWithData, unassignEventFromUsers],
   },
   fields: [
     {
