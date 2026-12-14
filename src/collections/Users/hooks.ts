@@ -49,7 +49,7 @@ export const guardSuperAdmins: CollectionBeforeChangeHook = async ({
   req,
 }) => {
   if (operation !== 'update') return data
-  if (originalDoc?.role !== 'super-admin' || data?.role !== 'event-admin') return data
+  if (originalDoc?.role !== 'super-admin' || data?.role === undefined || data.role === 'super-admin') return data
 
   if (isProtectedEmail(originalDoc.email)) {
     throw new APIError(`Cannot demote protected user: ${originalDoc.email}.`, 403)

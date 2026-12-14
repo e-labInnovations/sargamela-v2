@@ -1,9 +1,13 @@
 import { getPayload, Payload } from 'payload'
 import config from '@/payload.config'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { guardSuperAdmins, setFirstUserSuperAdmin } from '@/collections/Users/hooks'
+import {
+  guardSuperAdmins,
+  preventProtectedUserDeletion,
+  setFirstUserSuperAdmin,
+} from '@/collections/Users/hooks'
 import type { User } from '@/payload-types'
 
 import { createTestEvent, deleteTestEvent, uniqueSlug } from './helpers/events'
@@ -147,6 +151,38 @@ describe('user roles', () => {
     await expect(run(1)).rejects.toThrow(/last super admin/i)
     await expect(run(2)).resolves.toEqual({ role: 'event-admin' })
     await expect(run(5, 'ashad@elabins.com')).rejects.toThrow(/protected/i)
+  })
+
+  describe('preventProtectedUserDeletion (stubbed)', () => {
+    const run = (target: { email: string; role: string }, count: number) => {
+      const counter = vi.fn(async () => ({ totalDocs: count }))
+      const result = preventProtectedUserDeletion({
+        id: 'u1',
+        req: { payload: { findByID: async () => target, count: counter } },
+      } as never)
+      return { result: Promise.resolve(result), counter }
+    }
+
+    it('refuses a protected email', async () => {
+      await expect(run({ email: 'ashad@elabins.com', role: 'super-admin' }, 5).result).rejects.toThrow(
+        /protected/i,
+      )
+    })
+    it('refuses deleting the only super admin', async () => {
+      await expect(run({ email: 'a@example.test', role: 'super-admin' }, 1).result).rejects.toThrow(
+        /last super admin/i,
+      )
+    })
+    it('allows deleting a super admin when another exists', async () => {
+      await expect(
+        run({ email: 'a@example.test', role: 'super-admin' }, 2).result,
+      ).resolves.toBeUndefined()
+    })
+    it('allows deleting an event admin without counting', async () => {
+      const { result, counter } = run({ email: 'a@example.test', role: 'event-admin' }, 1)
+      await expect(result).resolves.toBeUndefined()
+      expect(counter).not.toHaveBeenCalled()
+    })
   })
 
   it('first user becomes super admin', async () => {
