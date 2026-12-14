@@ -10,6 +10,7 @@ import { GET } from '@/app/(frontend)/next/preview-event/route'
 import { EVENT_PREVIEW_COOKIE } from '@/utilities/events/getCurrentEvent'
 
 import { createTestEvent, deleteTestEvent, uniqueSlug } from './helpers/events'
+import { createTestUser, deleteTestUser } from './helpers/users'
 
 let payload: Payload
 let eventId: string
@@ -57,5 +58,30 @@ describe('preview-event route', () => {
   it('rejects anonymous requests', async () => {
     const res = await GET(new NextRequest(`http://localhost/next/preview-event?event=${slug}`))
     expect(res.status).toBe(401)
+  })
+  it('limits an event admin to previewing their own events', async () => {
+    const own = await createTestEvent(payload, { slug: uniqueSlug('preview-own') })
+    const email = `${uniqueSlug('ea')}@example.test`
+    const user = await createTestUser(payload, { role: 'event-admin', events: [own.id], email })
+    try {
+      const eaToken = (
+        await payload.login({ collection: 'users', data: { email, password: 'test-password-123' } })
+      ).token as string
+      const request = (eventSlug: string) =>
+        new NextRequest(`http://localhost/next/preview-event?event=${eventSlug}`, {
+          headers: { authorization: `JWT ${eaToken}` },
+        })
+
+      const denied = await GET(request(slug))
+      expect(denied.status).toBe(403)
+      expect(denied.headers.get('set-cookie')).toBeNull()
+
+      const allowed = await GET(request(own.slug as string))
+      expect(allowed.status).toBe(307)
+      expect(allowed.headers.get('set-cookie') ?? '').toContain(`${EVENT_PREVIEW_COOKIE}=`)
+    } finally {
+      await deleteTestUser(payload, user.id)
+      await deleteTestEvent(payload, own.id)
+    }
   })
 })

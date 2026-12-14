@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { canAccessEvent } from '@/access/roles'
 import type { Event } from '@/payload-types'
 
 import { getRequestHost } from './forwardedHeaders'
@@ -28,11 +29,10 @@ const readCookie = (headers: Headers, name: string): string | null => {
 export type CurrentEventSource = 'preview' | 'host' | 'active'
 
 export type ResolvedEvent =
-  | { event: Event; source: CurrentEventSource }
-  | { event: null; source: null }
+  { event: Event; source: CurrentEventSource } | { event: null; source: null }
 
 /**
- * Decides which event a public request shows: admin preview cookie (only for a logged-in user),
+ * Decides which event a public request shows: admin preview cookie (only for a logged-in user who can access that event),
  * then host match, then the active event, else null. Also reports where the event came from.
  */
 export const resolveCurrentEvent = async ({
@@ -53,7 +53,7 @@ export const resolveCurrentEvent = async ({
         depth: 0,
         pagination: false,
       })
-      if (docs[0]) return { event: docs[0], source: 'preview' }
+      if (docs[0] && canAccessEvent(user, docs[0].id)) return { event: docs[0], source: 'preview' }
     }
   }
 
