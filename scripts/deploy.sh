@@ -31,13 +31,18 @@
 # itself and needs ssh + rsync locally (pg_dump and gzip are then needed on the
 # server).
 #
-# Overridable: DEPLOY_HOST, DEPLOY_ROOT, DEPLOY_APP, DEPLOY_PORT,
-# DEPLOY_HEALTH_PATH, DEPLOY_KEEP, DEPLOY_REPO, DEPLOY_RELEASE_TAG.
+# Overridable: DEPLOY_HOST, DEPLOY_ROOT, DEPLOY_PORT, DEPLOY_HEALTH_PATH,
+# DEPLOY_KEEP, DEPLOY_REPO, DEPLOY_RELEASE_TAG. (DEPLOY_APP exists for
+# rehearsals only: ecosystem.config.cjs always starts the app as `sargamela`.)
 #
 # Database migrations are not run here. payload.config.ts sets
 # `prodMigrations`, so pending migrations execute inside Payload's own
-# initialisation, which the health check below deliberately triggers, so a
-# failed migration fails this script instead of silently 500ing in production.
+# initialisation, which the health check below deliberately triggers. A
+# migration that throws makes Payload log `Error running migration <name>` and
+# exit the process, so the new release never answers: the script then prints
+# MIGRATION FAILED with those log lines, switches back to the previous release
+# and exits 1. Migrations of the batch that ran before the failing one stay
+# applied; the backup taken just before is the way back for those.
 
 set -euo pipefail
 
@@ -84,15 +89,151 @@ log "target: $REMOTE ($ROOT)"
 
 # ---------------------------------------------------------------- remote ops
 
-# Everything that touches the server lives in one heredoc, so a deploy is a
-# single SSH round trip and can't be left half-applied by a connection dropped
-# mid-sequence.
+# Everything that touches the server lives in one script fed to bash on stdin,
+# so a deploy is a single SSH round trip and can't be left half-applied by a
+# connection dropped mid-sequence.
 remote() {
   if [ "$LOCAL" -eq 1 ]; then
     bash -s -- "$@"
   else
     ssh "$REMOTE" bash -s -- "$@"
   fi
+}
+
+# Helpers shared by the --rollback and cut-over scripts below; each script
+# sets ROOT, APP, PORT and HEALTH_PATH before calling them. pm2 gets
+# </dev/null everywhere: the script itself arrives on stdin, and anything that
+# reads stdin would swallow the rest of it. (A function rather than a
+# "$(cat <<EOF)" variable: bash 3.2 misparses quotes in a heredoc inside $(...).)
+remote_lib() {
+  cat <<'EOF'
+set -euo pipefail
+
+# "<status> <restart count> <release dir>" for $APP, "absent" if pm2 has no
+# such app, "unreadable" if pm2 jlist gave no JSON at all. pm2 can print
+# banners (update notices, "[PM2] Spawning PM2 daemon") ahead of the JSON, so
+# the array is searched for rather than assumed to be the whole output.
+app_state() {
+  pm2 jlist </dev/null 2>/dev/null | python3 -c '
+import json, os, sys
+raw = sys.stdin.read()
+dec = json.JSONDecoder()
+apps = None
+i = raw.find("[")
+while i != -1:
+    try:
+        value, _ = dec.raw_decode(raw, i)
+        if isinstance(value, list):
+            apps = value
+            break
+    except ValueError:
+        pass
+    i = raw.find("[", i + 1)
+if apps is None:
+    print("unreadable")
+    sys.exit(0)
+for a in apps:
+    if a.get("name") == sys.argv[1]:
+        env = a.get("pm2_env") or {}
+        print(env.get("status", "unknown"), env.get("restart_time", 0),
+              os.path.basename(env.get("pm_cwd", "")) or "-")
+        break
+else:
+    print("absent")
+' "$APP" || echo "unreadable"
+}
+
+# True when nothing accepts connections on the port (curl exit 7 = refused).
+# Any HTTP answer, or a connection that hangs, means someone owns it.
+port_free() {
+  local rc=0
+  curl -s -m 3 -o /dev/null "http://127.0.0.1:${PORT}/" 2>/dev/null || rc=$?
+  [ "$rc" -eq 7 ]
+}
+
+# pm2 pins a running app to the cwd and script it was first started with, and
+# `startOrReload` keeps them: after the symlink flip a reload would restart the
+# *old* release (ecosystem.config.cjs sets cwd to its real release directory).
+# So stop it and start it again from the release `current` points at. In fork
+# mode a reload is a restart anyway, so this costs no extra downtime.
+#
+# Between the two, the port must come free. If it does not, something outside
+# this pm2 app (the old aaPanel project, an app under another pm2 name or
+# PM2_HOME) is still serving it: the health check would then pass against the
+# old site. Start nothing and return 2.
+restart_current() {
+  local _
+  pm2 delete "$APP" </dev/null >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    port_free && break
+    sleep 1
+  done
+  if ! port_free; then
+    echo "something else is still serving :$PORT — stop the old site (aaPanel project / other pm2 name / other PM2_HOME) and rerun" >&2
+    return 2
+  fi
+  pm2 start "$ROOT/current/ecosystem.config.cjs" --update-env </dev/null
+}
+
+# Payload initialises lazily: on the first request that touches it, which is
+# also when prodMigrations run. Poll until it answers. Generous window: a
+# migration on a large table is slow, and that is not a failure. If the
+# caller defines give_up_early and it succeeds, stop waiting: there is no
+# point in two more minutes once the log already says why it cannot answer.
+wait_healthy() {
+  local _
+  for _ in $(seq 1 60); do
+    if curl -fs -m 10 -o /dev/null "http://127.0.0.1:${PORT}${HEALTH_PATH}"; then
+      return 0
+    fi
+    if declare -F give_up_early >/dev/null && give_up_early; then
+      return 1
+    fi
+    sleep 2
+  done
+  return 1
+}
+
+# After the health check passes: pm2 must show $APP online, started from the
+# expected release, and not restarted since it was started (a crash loop can
+# answer a request between two crashes). $1 = release, $2 = restart count
+# right after the start.
+pm2_ok() {
+  local want="$1" base="$2" state status restarts release
+  state="$(app_state)"
+  case "$state" in
+    unreadable)
+      echo "warning: could not read 'pm2 jlist'; skipping the pm2 status check (run 'pm2 ls' yourself)" >&2
+      return 0
+      ;;
+    absent)
+      echo "pm2 has no app named $APP" >&2
+      return 1
+      ;;
+  esac
+  read -r status restarts release <<<"$state"
+  if [ "$release" != "$want" ]; then
+    echo "pm2 is running release '$release', expected $want" >&2
+    return 1
+  fi
+  if [ "$status" != "online" ]; then
+    echo "pm2 shows $APP as '$status', not online" >&2
+    return 1
+  fi
+  case "$base" in '' | *[!0-9]*) base=0 ;; esac
+  if [ "$restarts" -gt "$base" ] 2>/dev/null; then
+    echo "$APP restarted $((restarts - base)) time(s) during the health check: it is crash-looping" >&2
+    return 1
+  fi
+}
+
+# Restart count of $APP right now, or 0.
+restart_count() {
+  local state
+  state="$(app_state)"
+  case "$state" in unreadable | absent) echo 0 ;; *) echo "$state" | cut -d' ' -f2 ;; esac
+}
+EOF
 }
 
 # The release's asset list. Public repo, so this is an unauthenticated GET.
@@ -116,6 +257,11 @@ newest = max(assets, key=lambda a: a["created_at"])
 print(newest["name"], newest["browser_download_url"])
 ' "$1"
 }
+
+# A release name becomes a directory under releases/ that gets rm -rf'd and
+# replaced, so it must be a plain non-empty sha: nothing empty, no slashes, no
+# dots.
+valid_sha() { [[ "$1" =~ ^[A-Za-z0-9]+$ ]]; }
 
 case "${1:-}" in
   --list)
@@ -145,39 +291,47 @@ for a in sorted(assets, key=lambda a: a["created_at"], reverse=True):
 
   --rollback)
     log "rolling back on $REMOTE"
-    remote "$ROOT" "$APP" "$PORT" "$HEALTH_PATH" <<'EOF'
-set -euo pipefail
+    {
+      remote_lib
+      cat <<'EOF'
 ROOT="$1"; APP="$2"; PORT="$3"; HEALTH_PATH="$4"
-
-# pm2 pins a running app to the cwd and script it was first started with, and
-# `startOrReload` keeps them: after the symlink flip a reload would restart the
-# *old* release (ecosystem.config.cjs sets cwd to its real release directory).
-# So stop it and start it again from the release `current` points at. In fork
-# mode a reload is a restart anyway, so this costs no extra downtime.
-restart_current() {
-  pm2 delete "$APP" >/dev/null 2>&1 || true
-  pm2 start "$ROOT/current/ecosystem.config.cjs" --update-env
-}
-# Release directory the running process was started from, e.g. <sha>
-live_release() {
-  pm2 jlist 2>/dev/null | python3 -c "import json,os,sys
-for a in json.load(sys.stdin):
-    if a.get('name') == sys.argv[1]: print(os.path.basename(a['pm2_env'].get('pm_cwd', '')))" "$APP"
-}
 
 PREV="$(cat "$ROOT/shared/previous" 2>/dev/null || true)"
 [ -n "$PREV" ] || { echo "no previous release recorded" >&2; exit 1; }
+[[ "$PREV" =~ ^[A-Za-z0-9]+$ ]] || { echo "shared/previous holds '$PREV', not a release name" >&2; exit 1; }
 [ -d "$ROOT/releases/$PREV" ] || { echo "previous release $PREV is gone" >&2; exit 1; }
 
 CURRENT="$(basename "$(readlink -f "$ROOT/current")")"
+WAS="$(app_state)"
 ln -sfn "$ROOT/releases/$PREV" "$ROOT/current"
 echo "$CURRENT" > "$ROOT/shared/previous"
 
-restart_current
-sleep 3
-curl -fsS -m 60 -o /dev/null "http://127.0.0.1:${PORT}${HEALTH_PATH}"
+rc=0
+restart_current || rc=$?
+if [ "$rc" -eq 2 ]; then
+  # Put everything back the way it was.
+  ln -sfn "$ROOT/releases/$CURRENT" "$ROOT/current"
+  echo "$PREV" > "$ROOT/shared/previous"
+  case "$WAS" in
+    online\ *) pm2 start "$ROOT/current/ecosystem.config.cjs" --update-env </dev/null >/dev/null 2>&1 || true ;;
+  esac
+  echo "rollback aborted; current is still $CURRENT" >&2
+  exit 1
+fi
+[ "$rc" -eq 0 ] || { echo "pm2 could not start $PREV" >&2; exit 1; }
+BASE="$(restart_count)"
+
+echo "waiting for $APP to answer..."
+if ! wait_healthy || ! pm2_ok "$PREV" "$BASE"; then
+  echo "switched to $PREV but it does not answer on :$PORT$HEALTH_PATH" >&2
+  echo "--- recent logs ---" >&2
+  pm2 logs "$APP" --lines 40 --nostream </dev/null >&2 || true
+  exit 1
+fi
+pm2 save </dev/null >/dev/null 2>&1 || true
 echo "rolled back to $PREV"
 EOF
+    } | remote "$ROOT" "$APP" "$PORT" "$HEALTH_PATH"
     exit 0
     ;;
 esac
@@ -209,6 +363,7 @@ else
 
   WANT="${1:-}"
   if [ -n "$WANT" ]; then
+    valid_sha "$WANT" || die "'$WANT' is not a commit sha"
     log "looking up the build for $WANT"
   else
     log "looking up the newest build on $RELEASE_TAG"
@@ -231,6 +386,7 @@ else
 fi
 
 SHA="$(basename "$TARBALL" .tar.gz)"; SHA="${SHA#sargamela-}"
+valid_sha "$SHA" || die "can't tell the release from '$(basename "$TARBALL")': expected sargamela-<sha>.tar.gz"
 SHORT="${SHA:0:7}"
 log "release $SHORT ($(du -h "$TARBALL" | cut -f1))"
 
@@ -250,26 +406,13 @@ fi
 
 # ------------------------------------------------------------------ cut over
 
-log "unpacking and reloading"
-remote "$ROOT" "$APP" "$PORT" "$HEALTH_PATH" "$SHA" "$KEEP" "$BACKUP" <<'EOF'
-set -euo pipefail
+log "unpacking and restarting"
+{
+  remote_lib
+  cat <<'EOF'
 ROOT="$1"; APP="$2"; PORT="$3"; HEALTH_PATH="$4"; SHA="$5"; KEEP="$6"; BACKUP="$7"
 
-# pm2 pins a running app to the cwd and script it was first started with, and
-# `startOrReload` keeps them: after the symlink flip a reload would restart the
-# *old* release (ecosystem.config.cjs sets cwd to its real release directory).
-# So stop it and start it again from the release `current` points at. In fork
-# mode a reload is a restart anyway, so this costs no extra downtime.
-restart_current() {
-  pm2 delete "$APP" >/dev/null 2>&1 || true
-  pm2 start "$ROOT/current/ecosystem.config.cjs" --update-env
-}
-# Release directory the running process was started from, e.g. <sha>
-live_release() {
-  pm2 jlist 2>/dev/null | python3 -c "import json,os,sys
-for a in json.load(sys.stdin):
-    if a.get('name') == sys.argv[1]: print(os.path.basename(a['pm2_env'].get('pm_cwd', '')))" "$APP"
-}
+[[ "$SHA" =~ ^[A-Za-z0-9]+$ ]] || { echo "bad release name '$SHA'" >&2; exit 1; }
 
 REL="$ROOT/releases/$SHA"
 TARBALL="/tmp/sargamela-${SHA}.tar.gz"
@@ -280,6 +423,7 @@ TARBALL="/tmp/sargamela-${SHA}.tar.gz"
 # dump leaves the server exactly as it was. DATABASE_URL is read out of
 # shared/.env line by line (the file is never sourced: it is not guaranteed to
 # be valid shell) and is never printed, since it carries the password.
+BACKUP_FILE=""
 if [ "$BACKUP" -eq 1 ]; then
   backup_failed() {
     [ -n "${1:-}" ] && rm -f "$1"
@@ -307,7 +451,8 @@ if [ "$BACKUP" -eq 1 ]; then
   BACKUP_FILE="$ROOT/shared/backups/$(date -u +%Y%m%d-%H%M%S)-${SHA:0:7}.sql.gz"
   echo "backing up the database to $BACKUP_FILE"
   # umask 077 in a subshell: the file is created 0600; pipefail (inherited) still reports a pg_dump failure.
-  if ! ( umask 077; pg_dump "$DB_URL" | gzip > "$BACKUP_FILE" ); then
+  # </dev/null: like pm2, pg_dump (or a wrapper around it) must not eat this script from stdin.
+  if ! ( umask 077; pg_dump "$DB_URL" </dev/null | gzip > "$BACKUP_FILE" ); then
     backup_failed "$BACKUP_FILE"
   fi
   unset DB_URL DB_LINE
@@ -315,18 +460,6 @@ if [ "$BACKUP" -eq 1 ]; then
   # Keep the newest 10 dumps.
   ls -1t "$ROOT"/shared/backups/*.sql.gz 2>/dev/null | tail -n +11 | while read -r old; do rm -f "$old"; done
 fi
-
-# Re-deploying the same SHA is a legitimate thing to want (config change,
-# recovering a botched release), so replace rather than refuse.
-rm -rf "$REL"
-mkdir -p "$REL"
-tar -xzf "$TARBALL" -C "$REL"
-rm -f "$TARBALL"
-
-# Wire the release to the state that outlives it. Next's standalone server
-# chdir()s to its own directory and loads .env from there. Uploads need no
-# symlink: they live wherever MEDIA_DIR (in shared/.env) points.
-ln -sfn "$ROOT/shared/.env" "$REL/.env"
 
 # Test the symlink itself, not the path: `readlink -f` happily resolves a
 # missing final component, so on the very first deploy — when `current` does
@@ -338,82 +471,190 @@ if [ -L "$ROOT/current" ]; then
   PREV="$(basename "$(readlink -f "$ROOT/current")")"
 fi
 
-# Payload logs a failed migration and keeps serving, so the health check alone
-# passes over it. Remember where the logs end now and scan only what this
-# release writes.
+# Where to go back to if this release fails. Redeploying the live release
+# (config change, recovering a botched start) must not make `previous` point at
+# itself: keep the one already recorded.
+if [ -n "$PREV" ] && [ "$PREV" = "$SHA" ]; then
+  ROLLBACK_TO="$(cat "$ROOT/shared/previous" 2>/dev/null || true)"
+else
+  ROLLBACK_TO="$PREV"
+fi
+
+# Whether the app was running before, so an aborted deploy can put it back.
+WAS="$(app_state)"
+
+if [ "$PREV" = "$SHA" ] && [ -d "$REL" ]; then
+  # Never rm -rf the directory the running process lives in. The same sha is
+  # the same build, so the unpacked copy is reused and only restarted.
+  echo "release $SHA is already live; restarting it as it is"
+  rm -f "$TARBALL"
+else
+  # Unpack next to the target and swap it in, so a failed unpack leaves any
+  # existing copy of this release untouched.
+  INCOMING="$ROOT/releases/.incoming-$SHA"
+  rm -rf "$INCOMING"
+  mkdir -p "$INCOMING"
+  if ! tar -xzf "$TARBALL" -C "$INCOMING"; then
+    rm -rf "$INCOMING" "$TARBALL"
+    echo "unpacking failed — nothing changed" >&2
+    exit 1
+  fi
+  rm -f "$TARBALL"
+  rm -rf "$REL"
+  mv "$INCOMING" "$REL"
+fi
+
+# Wire the release to the state that outlives it. Next's standalone server
+# chdir()s to its own directory and loads .env from there. Uploads need no
+# symlink: they live wherever MEDIA_DIR (in shared/.env) points.
+ln -sfn "$ROOT/shared/.env" "$REL/.env"
+
+# Remember where the logs end now, so only what this release writes is scanned.
 LOGS=("$ROOT/shared/logs/pm2-out.log" "$ROOT/shared/logs/pm2-error.log")
 LOG_START=()
-for f in "${LOGS[@]}"; do LOG_START+=("$( [ -f "$f" ] && wc -c <"$f" || echo 0 )"); done
+for f in "${LOGS[@]}"; do LOG_START+=("$( [ -f "$f" ] && wc -c <"$f" | tr -d ' ' || echo 0 )"); done
+
+new_log_lines() {
+  local i
+  for i in "${!LOGS[@]}"; do
+    [ -f "${LOGS[$i]}" ] || continue
+    tail -c +"$(( LOG_START[i] + 1 ))" "${LOGS[$i]}"
+  done
+}
+
+# Payload logs a failed migration and exits the process; a database that was
+# once changed by `payload dev` (schema push) makes it ask an interactive
+# question instead, which under pm2 also ends the process. pm2 restarts it and
+# it fails the same way each time, so show the first occurrence (colour codes
+# stripped, long lines cut: the message can carry the whole migration's SQL)
+# and count the rest.
+MIGRATION_RE='Error running migration|run Payload in dev mode'
+migration_lines() {
+  { new_log_lines | sed $'s/\033\\[[0-9;?]*[A-Za-z]//g' | awk -v re="$MIGRATION_RE" '$0 ~ re { n = 9 } n > 0 { print; if (--n == 0) exit }' | cut -c 1-300; } 2>/dev/null || true
+}
+migration_count() {
+  { new_log_lines | grep -c -E "$MIGRATION_RE"; } 2>/dev/null || true
+}
+# A failed migration fails the same way on every restart, and the dev-mode
+# question never gets an answer (it waits on stdin for ever): stop waiting as
+# soon as either shows up.
+give_up_early() {
+  [ "$WAITING_FOR" = "$SHA" ] && [ -n "$(migration_lines)" ]
+}
+WAITING_FOR="$SHA"
 
 ln -sfn "$REL" "$ROOT/current"
-restart_current
 
-# Payload initialises lazily — on the first request that touches it, which is
-# also when prodMigrations run and when onInit checks the seed data. Poll until
-# it answers so a bad migration surfaces here rather than to a visitor.
-# Generous window: a migration on a large table is slow, and that is not a
-# failure.
-echo "waiting for $APP to answer (this is where migrations run)..."
-OK=0
-for _ in $(seq 1 60); do
-  if curl -fsS -m 10 -o /dev/null "http://127.0.0.1:${PORT}${HEALTH_PATH}"; then
-    OK=1; break
-  fi
-  sleep 2
-done
-
-if [ "$OK" -ne 1 ]; then
-  echo "health check failed" >&2
+rc=0
+restart_current || rc=$?
+if [ "$rc" -eq 2 ]; then
+  # Nothing was started. Put back what was there.
   if [ -n "$PREV" ] && [ -d "$ROOT/releases/$PREV" ]; then
-    echo "rolling back to $PREV" >&2
     ln -sfn "$ROOT/releases/$PREV" "$ROOT/current"
-    restart_current
+    case "$WAS" in
+      online\ *)
+        echo "restarting $PREV, which was running before" >&2
+        pm2 start "$ROOT/current/ecosystem.config.cjs" --update-env </dev/null >/dev/null 2>&1 || true
+        ;;
+    esac
+    echo "deploy aborted; current is $PREV again" >&2
+  else
+    rm -f "$ROOT/current"
+    echo "deploy aborted; nothing is current (first deploy)" >&2
+  fi
+  exit 1
+fi
+
+fail() {
+  echo "$1" >&2
+
+  # Read the logs before switching back: the old release writes to the same
+  # files.
+  local mig
+  mig="$(migration_lines)"
+  if [ -z "$mig" ]; then
+    echo "--- log lines from this release (last 40) ---" >&2
+    { new_log_lines | tail -n 40 | cut -c 1-300 >&2; } 2>/dev/null || true
+  else
+    {
+      echo
+      echo "#################################################################"
+      echo "###                    MIGRATION FAILED                       ###"
+      echo "#################################################################"
+      echo "$mig"
+      local seen
+      seen="$(migration_count)"
+      [ "${seen:-0}" -gt 1 ] 2>/dev/null && echo "(seen $seen times: pm2 restarted it and it failed again each time)"
+      echo "Full log: $ROOT/shared/logs/pm2-out.log and pm2-error.log"
+      echo
+      if grep -q 'run Payload in dev mode' <<<"$mig"; then
+        echo "The database was changed by 'payload dev' (a dev push: payload_migrations has a"
+        echo "batch -1 row). Payload asks whether to go on and, under pm2, waits for an answer"
+        echo "for ever. No migration ran. Get a developer; see the batch = -1 check in"
+        echo "docs/ci-cd-setup.md, section 10."
+      else
+        echo "Migrations that ran before the failing one in this batch are committed;"
+        echo "switching back to the old code does NOT undo them."
+      fi
+      if [ -n "$BACKUP_FILE" ]; then
+        echo "The database as it was before this deploy: $BACKUP_FILE"
+      else
+        echo "No backup was taken for this deploy (--no-backup)."
+      fi
+      echo "How to restore it: docs/ci-cd-setup.md, section 'Backups', and"
+      echo "'Roll back a later deploy' in docs/deploy.md."
+      echo
+    } >&2
+  fi
+
+  if [ -n "$ROLLBACK_TO" ] && [ -d "$ROOT/releases/$ROLLBACK_TO" ]; then
+    echo "rolling back to $ROLLBACK_TO" >&2
+    ln -sfn "$ROOT/releases/$ROLLBACK_TO" "$ROOT/current"
+    local rrc=0 base
+    restart_current || rrc=$?
+    if [ "$rrc" -eq 0 ]; then
+      WAITING_FOR="$ROLLBACK_TO"
+      base="$(restart_count)"
+      if wait_healthy && pm2_ok "$ROLLBACK_TO" "$base"; then
+        echo "$ROLLBACK_TO is answering again" >&2
+      else
+        echo "$ROLLBACK_TO does not answer either: check 'pm2 logs $APP'" >&2
+      fi
+      pm2 save </dev/null >/dev/null 2>&1 || true
+    else
+      echo "could not start $ROLLBACK_TO" >&2
+    fi
   else
     echo "no previous release to roll back to" >&2
   fi
-  echo "--- recent logs ---" >&2
-  pm2 logs "$APP" --lines 40 --nostream >&2 || true
+  [ -n "$mig" ] && echo "MIGRATION FAILED (details above)" >&2
   exit 1
+}
+
+[ "$rc" -eq 0 ] || fail "pm2 could not start $SHA"
+BASE="$(restart_count)"
+
+echo "waiting for $APP to answer (this is where migrations run)..."
+wait_healthy || fail "health check failed: $SHA did not answer on :$PORT$HEALTH_PATH"
+pm2_ok "$SHA" "$BASE" || fail "health check answered, but pm2 does not show $SHA running steadily"
+
+MIG="$(migration_lines)"
+if [ -n "$MIG" ]; then
+  echo "warning: the log has migration errors although $SHA answers:" >&2
+  echo "$MIG" >&2
 fi
 
-# A migration error means the database is behind the code. Don't roll back on
-# our own: earlier migrations in the batch may already have run, and the old
-# release may not work with them (encrypted API keys, for one). Stop loudly.
-MIGRATION_ERRORS=""
-for i in "${!LOGS[@]}"; do
-  f="${LOGS[$i]}"
-  [ -f "$f" ] || continue
-  NEW="$(tail -c +"$(( ${LOG_START[$i]} + 1 ))" "$f")"
-  if grep -q "Error running migration" <<<"$NEW"; then
-    MIGRATION_ERRORS+="$(grep -E "Error running migration|caused by:" <<<"$NEW")"$'\n'
-  fi
-done
-if [ -n "$MIGRATION_ERRORS" ]; then
-  echo "a migration failed; $APP is up but the database is behind the code:" >&2
-  echo "$MIGRATION_ERRORS" >&2
-  echo "fix the cause, then 'pm2 restart $APP' and request $HEALTH_PATH to retry (migrations are idempotent)" >&2
-  exit 1
-fi
-
-# The health check proves something answers on the port; make sure it is the
-# release we just installed, not a process left running from an older one.
-LIVE="$(live_release)"
-if [ "$LIVE" != "$(basename "$REL")" ]; then
-  echo "pm2 is running release '${LIVE:-none}', expected $(basename "$REL")" >&2
-  exit 1
-fi
-
-if [ -n "$PREV" ]; then
+if [ -n "$PREV" ] && [ "$PREV" != "$SHA" ]; then
   echo "$PREV" > "$ROOT/shared/previous"
 fi
-pm2 save >/dev/null 2>&1 || true
+pm2 save </dev/null >/dev/null 2>&1 || true
 
 # Keep a few releases back so --rollback has somewhere to go. Never prune the
 # live one or the rollback target.
 CURRENT_NAME="$(basename "$(readlink -f "$ROOT/current")")"
 cd "$ROOT/releases"
 ls -1t | tail -n "+$((KEEP + 1))" | while read -r old; do
-  if [ "$old" = "$CURRENT_NAME" ] || [ "$old" = "$PREV" ]; then
+  if [ "$old" = "$CURRENT_NAME" ] || [ "$old" = "$PREV" ] || [ "$old" = "$ROLLBACK_TO" ]; then
     continue
   fi
   echo "pruning $old"
@@ -422,5 +663,6 @@ done
 
 echo "live: $SHA"
 EOF
+} | remote "$ROOT" "$APP" "$PORT" "$HEALTH_PATH" "$SHA" "$KEEP" "$BACKUP"
 
 log "deployed $SHORT"
