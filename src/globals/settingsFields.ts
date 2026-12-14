@@ -1,5 +1,6 @@
 import type { Field, JSONFieldValidation, TextFieldSingleValidation } from 'payload'
 
+import { liveScreenField } from '@/fields/liveScreenField'
 import { COLOR_MODES } from '@/themes/colorMode'
 import { parsePastedTheme } from '@/themes/pasted'
 import { THEME_OPTIONS } from '@/themes/presets'
@@ -277,6 +278,7 @@ export const settingsFields: Field[] = [
               description: 'Advertisement image to display during transitions',
             },
           },
+          liveScreenField,
         ],
       },
       {

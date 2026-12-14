@@ -65,7 +65,7 @@ export const IntroSlide: React.FC<IntroSlideProps> = ({
             transition={{ repeat: Infinity, duration: 1.5 }}
             className="flex items-center justify-center gap-4"
           >
-            <div className="w-6 h-6 bg-red-600 rounded-full animate-pulse"></div>
+            <div className="w-6 h-6 bg-news-red rounded-full animate-pulse"></div>
             <h2 className="text-4xl font-bold uppercase tracking-[0.5em] text-white">
               {bottomText}
             </h2>

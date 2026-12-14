@@ -951,6 +951,34 @@ export interface EventSetting {
    * Advertisement image to display during transitions
    */
   adImageUrl?: (string | null) | Media;
+  /**
+   * How the /live screen rotates. Colours follow this event’s theme.
+   */
+  liveScreen: {
+    showSlides?: {
+      intro?: boolean | null;
+      flash?: boolean | null;
+      scoreboard?: boolean | null;
+      tables?: boolean | null;
+      ad?: boolean | null;
+    };
+    slideSeconds: {
+      intro: number;
+      flash: number;
+      scoreboard: number;
+      table: number;
+      ad: number;
+    };
+    /**
+     * Categories with more items are split over several pages.
+     */
+    itemsPerPage: number;
+    /**
+     * Full-screen card when an item gets its first place.
+     */
+    announceResults?: boolean | null;
+    announceSeconds: number;
+  };
   pointsSystem: {
     firstPlace: {
       /**
@@ -1865,6 +1893,31 @@ export interface EventSettingsSelect<T extends boolean = true> {
         id?: T;
       };
   adImageUrl?: T;
+  liveScreen?:
+    | T
+    | {
+        showSlides?:
+          | T
+          | {
+              intro?: T;
+              flash?: T;
+              scoreboard?: T;
+              tables?: T;
+              ad?: T;
+            };
+        slideSeconds?:
+          | T
+          | {
+              intro?: T;
+              flash?: T;
+              scoreboard?: T;
+              table?: T;
+              ad?: T;
+            };
+        itemsPerPage?: T;
+        announceResults?: T;
+        announceSeconds?: T;
+      };
   pointsSystem?:
     | T
     | {

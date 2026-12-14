@@ -103,9 +103,9 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
         : isFirst
           ? 'bg-linear-to-br/srgb from-news-red to-news-dark text-white'
           : rank === 2
-            ? 'bg-linear-to-br/srgb from-yellow-500 to-yellow-700 text-white'
+            ? 'bg-linear-to-br/srgb from-slate-400 to-slate-600 text-white'
             : rank === 3
-              ? 'bg-linear-to-br/srgb from-green-600 to-green-800 text-white'
+              ? 'bg-linear-to-br/srgb from-amber-600 to-orange-900 text-white'
               : 'bg-white border-l-4 border-gray-300'
 
     const textColor = isTop3 ? 'text-white' : 'text-news-black'
@@ -115,9 +115,9 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
         : isFirst
           ? 'text-news-gold'
           : rank === 2
-            ? 'text-yellow-100'
+            ? 'text-slate-100'
             : rank === 3
-              ? 'text-green-100'
+              ? 'text-orange-100'
               : 'text-news-red'
 
     return (
@@ -146,10 +146,10 @@ export const ScoreboardSlide: React.FC<ScoreboardSlideProps> = ({ participants }
           <Trophy className="absolute bottom-4 right-4 text-news-gold opacity-30" size={120} />
         )}
         {rank === 2 && item.score > 0 && (
-          <Medal className="absolute bottom-4 right-4 text-yellow-200 opacity-30" size={80} />
+          <Medal className="absolute bottom-4 right-4 text-slate-200 opacity-30" size={80} />
         )}
         {rank === 3 && item.score > 0 && (
-          <Medal className="absolute bottom-4 right-4 text-green-200 opacity-30" size={80} />
+          <Medal className="absolute bottom-4 right-4 text-orange-200 opacity-30" size={80} />
         )}
 
         <div className="z-10">

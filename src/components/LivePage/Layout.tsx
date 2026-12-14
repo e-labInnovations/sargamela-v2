@@ -15,7 +15,6 @@ export const Layout: React.FC<LayoutProps> = ({ children, scrollNews }) => {
   useEffect(() => {
     // Update cache only when we have actual data
     if (scrollNews !== undefined) {
-      console.log('scrollNews', scrollNews)
       if (scrollNews.length > 0) {
         lastValidScrollNews.current = scrollNews
       } else {

@@ -1,15 +1,24 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, Suspense } from 'react'
+import React, { useState, useEffect, useMemo, useRef, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { Layout } from '../../../components/LivePage/Layout'
-import { IntroSlide } from '../../../components/LivePage/IntroSlide'
-import { ScoreboardSlide } from '../../../components/LivePage/ScoreboardSlide'
-import { PivotTableSlide } from '../../../components/LivePage/PivotTableSlide'
-import { FlashNewsSlide } from '../../../components/LivePage/FlashNewsSlide'
-import { AdSlide } from '../../../components/LivePage/AdSlide'
-import { URGENT_FLASH_NEWS } from '../constants'
 import { AnimatePresence, motion } from 'framer-motion'
+import { useQueryClient } from '@tanstack/react-query'
+
+import { Layout } from '@/components/LivePage/Layout'
+import { IntroSlide } from '@/components/LivePage/IntroSlide'
+import { ScoreboardSlide } from '@/components/LivePage/ScoreboardSlide'
+import { PivotTableSlide } from '@/components/LivePage/PivotTableSlide'
+import { FlashNewsSlide } from '@/components/LivePage/FlashNewsSlide'
+import { AdSlide } from '@/components/LivePage/AdSlide'
+import { ResultAnnouncement } from '@/components/LivePage/ResultAnnouncement'
+import { PreviewBar } from '@/components/PreviewBar'
+import NoEvent from '@/app/(frontend)/no-event'
+import { findNewResults, toResultSnapshots, type ResultSnapshot } from '@/live/announcements'
+import { resolveLiveScreen } from '@/live/config'
+import { buildLiveSequence } from '@/live/sequence'
+import { NoEventError } from '@/utilities/events/fetchFestJson'
+import { URGENT_FLASH_NEWS } from '../constants'
 import {
   useAllCategoriesData,
   useScoreboardParticipants,
@@ -17,42 +26,25 @@ import {
   useFullFestData,
   festQueryKeys,
 } from '../hooks/useFestData'
-import { useQueryClient } from '@tanstack/react-query'
-import { PivotTableData } from '@/types/common'
-import { NoEventError } from '@/utilities/events/fetchFestJson'
-import { PreviewBar } from '@/components/PreviewBar'
-import NoEvent from '@/app/(frontend)/no-event'
-
-// Configure durations for each slide in milliseconds
-const DURATIONS = {
-  INTRO: 5000,
-  SCOREBOARD: 10000,
-  TABLE: 20000, // Increased to allow time for auto-scrolling columns
-  FLASH: 6000,
-  AD: 8000, // 8 seconds for advertisement
-}
 
 const LivePageContent: React.FC = () => {
   const searchParams = useSearchParams()
   const slideParam = searchParams.get('slide')
-
-  const [viewIndex, setViewIndex] = useState(0)
   const queryClient = useQueryClient()
 
-  // Calculate refetch interval: 1 minute minimum
-  const generalRefetchInterval = 60 * 1000 // 60 seconds
+  const [viewIndex, setViewIndex] = useState(0)
 
-  // Same query the hooks below share; used to detect "no current event" (API 404)
+  // Same query the hooks below share; also the source of settings and item results.
   const { data: festData, error: festError } = useFullFestData()
-
-  // Fetch all categories data using TanStack Query
   const categoriesData = useAllCategoriesData()
-  const { participants, isLoading: scoreboardLoading } = useScoreboardParticipants()
-  const { data: generalData, isLoading: generalLoading } = useGeneralData(generalRefetchInterval)
+  const { participants } = useScoreboardParticipants()
+  const { data: generalData } = useGeneralData(60 * 1000)
 
-  // Use real data from Fest API
-  const displayParticipants = participants
-  // Only show flash news if there's actual content (not empty string)
+  const config = useMemo(
+    () => resolveLiveScreen(festData?.settings?.liveScreen),
+    [festData?.settings?.liveScreen],
+  )
+
   const flashNewsContent =
     typeof generalData?.flashNews === 'string'
       ? generalData.flashNews.trim() || URGENT_FLASH_NEWS
@@ -62,123 +54,87 @@ const LivePageContent: React.FC = () => {
   const introSlide = generalData?.introSlide
   const participantLabel = generalData?.participantLabel || 'മദ്രസ'
 
-  // Construct the sequence of views dynamically from fetched data
-  // 0: Intro
-  // 1: Scoreboard
-  // 2+: Tables (dynamic based on categories)
-  // N: Flash News (Conditional)
-  // N+1: Ad (Conditional)
-  const views = useMemo(() => {
-    const sequence: Array<{
-      type: string
-      data?: PivotTableData
-      index?: number
-    }> = [{ type: 'INTRO' }]
+  const views = useMemo(
+    () =>
+      buildLiveSequence({
+        config,
+        tables: categoriesData.categories ?? [],
+        hasFlash: flashNewsContent.trim().length > 0,
+        hasAd: adImageUrl.length > 0,
+      }),
+    [config, categoriesData.categories, flashNewsContent, adImageUrl],
+  )
 
-    // Only add Flash News slide if there's actual content
-    if (flashNewsContent && flashNewsContent.trim().length > 0) {
-      sequence.push({ type: 'FLASH' })
-    }
-
-    sequence.push({ type: 'SCOREBOARD' })
-
-    // Add category tables dynamically from API data
-    if (categoriesData.categories && categoriesData.categories.length > 0) {
-      categoriesData.categories.forEach((category, index) => {
-        sequence.push({
-          type: 'TABLE',
-          data: category,
-          index: index + 1,
-        })
-      })
-    }
-
-    // Add Ad slide at the end if there's an ad image
-    if (adImageUrl && adImageUrl.length > 0) {
-      sequence.push({ type: 'AD' })
-    }
-
-    return sequence
-  }, [flashNewsContent, adImageUrl, categoriesData.categories])
-
-  // Reset viewIndex if it's out of bounds (e.g., Flash News removed)
+  // ---- "Result announced": compare each refresh with the previous one.
+  const previousResults = useRef<ResultSnapshot[] | null>(null)
+  const [announceQueue, setAnnounceQueue] = useState<ResultSnapshot[]>([])
   useEffect(() => {
-    if (viewIndex >= views.length && views.length > 0) {
-      setViewIndex(0)
+    if (!festData?.competitionItems) return
+    const next = toResultSnapshots(festData.competitionItems)
+    const fresh = findNewResults(previousResults.current, next)
+    previousResults.current = next
+    if (fresh.length > 0 && config.announceResults) {
+      setAnnounceQueue((q) => [...q, ...fresh.filter((f) => !q.some((x) => x.id === f.id))])
     }
+  }, [festData?.competitionItems, config.announceResults])
+
+  const announcing = announceQueue[0] ?? null
+  useEffect(() => {
+    if (!announcing) return
+    const timer = setTimeout(
+      () => setAnnounceQueue((q) => q.slice(1)),
+      config.announceSeconds * 1000,
+    )
+    return () => clearTimeout(timer)
+  }, [announcing, config.announceSeconds])
+
+  // ---- Rotation.
+  const safeIndex = viewIndex < views.length ? viewIndex : 0
+  const currentView = views[safeIndex]!
+
+  useEffect(() => {
+    if (viewIndex >= views.length && views.length > 0) setViewIndex(0)
   }, [views.length, viewIndex])
 
-  // Handle slide query parameter to jump to specific slide
+  // `?slide=N` pins one slide (for checking a layout on the screen).
   useEffect(() => {
-    if (slideParam && views.length > 0) {
-      const slideIndex = parseInt(slideParam, 10)
-      if (!isNaN(slideIndex) && slideIndex >= 0 && slideIndex < views.length) {
-        setViewIndex(slideIndex)
-      }
-    }
+    if (!slideParam) return
+    const n = parseInt(slideParam, 10)
+    if (!isNaN(n) && n >= 0 && n < views.length) setViewIndex(n)
   }, [slideParam, views.length])
 
   useEffect(() => {
-    // Don't auto-advance if slide query parameter is present
-    if (slideParam) {
-      return
+    if (slideParam || announcing) return
+    const { durationMs, type } = currentView
+    const timers: ReturnType<typeof setTimeout>[] = []
+    if (type === 'FLASH') {
+      // Pick up edited flash news just before leaving the slide.
+      timers.push(
+        setTimeout(
+          () => queryClient.invalidateQueries({ queryKey: festQueryKeys.fullDetails() }),
+          Math.max(0, durationMs - 500),
+        ),
+      )
     }
-
-    const currentViewConfig = views[viewIndex]
-
-    let duration = 1000
-    if (currentViewConfig.type === 'INTRO') duration = DURATIONS.INTRO
-    else if (currentViewConfig.type === 'SCOREBOARD') duration = DURATIONS.SCOREBOARD
-    else if (currentViewConfig.type === 'TABLE') duration = DURATIONS.TABLE
-    else if (currentViewConfig.type === 'FLASH') {
-      duration = DURATIONS.FLASH
-      // Refetch general data when Flash News completes
-      const refetchTimer = setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: festQueryKeys.fullDetails() })
-      }, duration - 500) // Refetch 500ms before transitioning
-    } else if (currentViewConfig.type === 'AD') {
-      duration = DURATIONS.AD
-    }
-
-    const timer = setTimeout(() => {
-      setViewIndex((prev) => (prev + 1) % views.length)
-    }, duration)
-
-    return () => {
-      clearTimeout(timer)
-    }
-  }, [viewIndex, views, queryClient, slideParam])
-
-  // No longer needed - scores update automatically via TanStack Query refetch
-
-  // Log data when it's fetched (for debugging)
-  useEffect(() => {
-    if (!categoriesData.isLoading && !categoriesData.isError) {
-      console.log('Categories Data:', categoriesData.categories)
-    }
-
-    // Debug scroll news
-    if (generalData) {
-      console.log('General Data:', {
-        scrollNews: generalData.scrollNews,
-        flashNews: generalData.flashNews,
-        programStatus: generalData.programStatus,
-      })
-    }
-  }, [categoriesData.isLoading, categoriesData.isError, categoriesData.categories, generalData])
-
-  const currentView = views[viewIndex]
+    timers.push(setTimeout(() => setViewIndex((i) => (i + 1) % views.length), durationMs))
+    return () => timers.forEach(clearTimeout)
+  }, [currentView, views.length, queryClient, slideParam, announcing])
 
   if (festError instanceof NoEventError) {
     return <NoEvent />
   }
+
+  const slideKey =
+    currentView.type === 'TABLE'
+      ? `TABLE-${currentView.data.title}-${currentView.data.page}`
+      : `${currentView.type}-${safeIndex}`
 
   return (
     <Layout scrollNews={scrollNews}>
       {festData?.preview && <PreviewBar eventName={festData.preview.eventName} />}
       <AnimatePresence mode="wait">
         <motion.div
-          key={viewIndex}
+          key={slideKey}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -186,32 +142,31 @@ const LivePageContent: React.FC = () => {
           className="grow flex flex-col h-full w-full"
         >
           {currentView.type === 'INTRO' && <IntroSlide {...introSlide} />}
-          {currentView.type === 'SCOREBOARD' && (
-            <ScoreboardSlide participants={displayParticipants} />
-          )}
-          {currentView.type === 'TABLE' && currentView.data && (
-            <PivotTableSlide
-              data={currentView.data}
-              pageIndex={currentView.index ?? 0}
-              participantLabel={participantLabel}
-            />
+          {currentView.type === 'SCOREBOARD' && <ScoreboardSlide participants={participants} />}
+          {currentView.type === 'TABLE' && (
+            <PivotTableSlide data={currentView.data} participantLabel={participantLabel} />
           )}
           {currentView.type === 'FLASH' && <FlashNewsSlide content={flashNewsContent} />}
           {currentView.type === 'AD' && <AdSlide imageUrl={adImageUrl} />}
         </motion.div>
       </AnimatePresence>
+      <AnimatePresence>
+        {announcing && (
+          <ResultAnnouncement
+            key={announcing.id + (announcing.first ?? '')}
+            result={announcing}
+            queued={announceQueue.length - 1}
+          />
+        )}
+      </AnimatePresence>
     </Layout>
   )
 }
 
-const LivePage: React.FC = () => {
-  return (
-    <Suspense
-      fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}
-    >
-      <LivePageContent />
-    </Suspense>
-  )
-}
+const LivePage: React.FC = () => (
+  <Suspense fallback={<div className="flex items-center justify-center h-screen">Loading...</div>}>
+    <LivePageContent />
+  </Suspense>
+)
 
 export default LivePage

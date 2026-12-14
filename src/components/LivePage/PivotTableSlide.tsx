@@ -1,148 +1,96 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
-import { motion } from 'framer-motion'
-import { PivotTableData } from '@/app/(frontend)/types'
+import React from 'react'
+
+import type { PivotPage } from '@/live/sequence'
 
 interface PivotTableSlideProps {
-  data: PivotTableData
-  pageIndex: number
+  data: PivotPage
   participantLabel?: string
 }
 
+/**
+ * One page of a category's results grid, sized for a 27"+ monitor: a handful of items as
+ * columns with horizontal titles, one row per participant filling the height, big numbers.
+ * A green cell is a first place; the Total column is the whole category, not just this page.
+ */
 export const PivotTableSlide: React.FC<PivotTableSlideProps> = ({
   data,
-  pageIndex,
   participantLabel = 'മദ്രസ',
 }) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  const [scrollWidth, setScrollWidth] = useState(0)
-
-  useEffect(() => {
-    if (contentRef.current) {
-      // Calculate the distance needed to scroll: Total Width - Visible Width
-      // We add a buffer so it scrolls all the way to show the last column clearly
-      const maxScroll = contentRef.current.scrollWidth - contentRef.current.clientWidth
-      setScrollWidth(Math.max(0, maxScroll))
-    }
-  }, [data])
-
-  const rowHeight = 'h-10'
-  const colWidth = 'w-12'
-  const nameColWidth = 'w-64'
+  const cols = `minmax(14rem, 1.4fr) repeat(${data.headers.length}, minmax(0, 1fr)) 8rem`
 
   return (
-    <div className="grow bg-white flex flex-col p-2 relative overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center gap-4 mb-2 border-b-2 border-news-black pb-1 shrink-0">
-        <div className="bg-news-black text-white text-xl font-display font-bold px-4 py-1 skew-x-[-10deg]">
-          <div className="skew-x-[10deg]">CATEGORY</div>
+    <div className="grow flex flex-col bg-white p-6 gap-4 overflow-hidden">
+      <div className="flex items-center gap-4 shrink-0">
+        <div className="bg-news-black text-white text-2xl font-display font-bold px-5 py-1.5 skew-x-[-10deg]">
+          <div className="skew-x-[10deg] tracking-widest">RESULTS</div>
         </div>
-        <h2 className="text-3xl font-malayalam font-bold text-news-red uppercase truncate">
-          {data.title}
-        </h2>
-      </div>
-
-      {/* Table Container - Using Flex to separate Fixed Name Column from Scrolling Data */}
-      <div className="grow flex flex-col bg-slate-50 rounded-[0.25rem] shadow-inner border border-slate-200 overflow-hidden relative">
-        {/* Header Row Wrapper */}
-        <div className="flex border-b-2 border-news-dark bg-news-dark text-white shrink-0 z-20">
-          {/* Fixed Top-Left Header */}
+        <h2 className="text-5xl font-malayalam font-bold text-news-red truncate">{data.title}</h2>
+        {data.pageCount > 1 && (
           <div
-            className={`${nameColWidth} shrink-0 p-2 font-malayalam font-bold text-2xl uppercase tracking-wider border-r border-red-800 flex items-center bg-news-dark z-30 shadow-[4px_0_5px_rgba(0,0,0,0.2)]`}
+            className="ml-auto flex items-center gap-2"
+            aria-label={`Page ${data.page} of ${data.pageCount}`}
           >
-            {participantLabel}
-          </div>
-
-          {/* Scrolling Headers */}
-          <div className="grow overflow-hidden relative">
-            <motion.div
-              animate={{ x: [0, -scrollWidth] }}
-              transition={{
-                duration: scrollWidth > 0 ? 20 : 0,
-                ease: 'linear',
-                delay: 1,
-              }}
-              className="flex h-48 items-end"
-            >
-              {data.headers.map((h, i) => (
-                <div
-                  key={i}
-                  className={`${colWidth} shrink-0 pb-1 font-anek-malayalam text-sm font-bold uppercase tracking-tight border-r border-red-800 text-center flex items-end justify-center max-h-full overflow-hidden`}
-                >
-                  <div className="rotate-180 [writing-mode:vertical-rl] text-left w-full max-h-full flex items-center pl-0.5 pr-0.5 break-all font-anek-malayalam overflow-hidden">
-                    {h}
-                  </div>
-                </div>
-              ))}
-              <div className="w-24 shrink-0 p-2 font-display text-lg uppercase tracking-wider bg-news-red text-center flex items-center justify-center h-48">
-                Total
-              </div>
-            </motion.div>
-          </div>
-        </div>
-
-        {/* Body Wrapper */}
-        <div className="grow overflow-hidden flex relative">
-          {/* Fixed Left Column (Participant Names) */}
-          <div
-            className={`${nameColWidth} shrink-0 bg-white border-r border-slate-300 z-10 shadow-[4px_0_5px_rgba(0,0,0,0.1)]`}
-          >
-            {data.rows.map((row, idx) => (
-              <div
-                key={idx}
-                className={`${rowHeight} flex items-center px-3 font-bold text-xl text-news-black border-b border-slate-200 ${
-                  idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'
+            {Array.from({ length: data.pageCount }, (_, i) => (
+              <span
+                key={i}
+                className={`h-3 rounded-full transition-all ${
+                  i + 1 === data.page ? 'w-10 bg-news-red' : 'w-3 bg-slate-300'
                 }`}
-              >
-                <span className="whitespace-nowrap overflow-visible font-malayalam">
-                  {row.category}
-                </span>
-              </div>
+              />
             ))}
           </div>
-
-          {/* Scrolling Data Columns */}
-          <div ref={contentRef} className="grow overflow-hidden relative bg-slate-50">
-            <motion.div
-              animate={{ x: [0, -scrollWidth] }}
-              transition={{
-                duration: scrollWidth > 0 ? 20 : 0,
-                ease: 'linear',
-                delay: 1,
-              }}
-            >
-              {data.rows.map((row, idx) => (
-                <div
-                  key={idx}
-                  className={`${rowHeight} flex border-b border-slate-200 ${
-                    idx % 2 === 0 ? 'bg-white' : 'bg-slate-50'
-                  }`}
-                >
-                  {row.values.map((v, i) => (
-                    <div
-                      key={i}
-                      className={`${colWidth} shrink-0 flex items-center justify-center text-sm font-mono border-r border-slate-200 ${
-                        row.firsts?.[i]
-                          ? 'bg-green-600 text-white font-bold'
-                          : 'text-slate-700'
-                      }`}
-                    >
-                      {v > 0 ? v : <span className="text-gray-200 text-sm">.</span>}
-                    </div>
-                  ))}
-                  <div className="w-24 shrink-0 flex items-center justify-center text-2xl font-bold bg-red-50 text-news-red border-l border-slate-300 font-mono">
-                    {row.total}
-                  </div>
-                </div>
-              ))}
-            </motion.div>
-          </div>
-        </div>
+        )}
       </div>
 
-      <div className="absolute bottom-2 right-4 text-gray-400 font-bold text-lg z-30">
-        Page {pageIndex} of 5
+      <div
+        className="grow grid rounded-md overflow-hidden border border-slate-200 shadow-sm"
+        style={{
+          gridTemplateColumns: cols,
+          gridTemplateRows: `auto repeat(${data.rows.length}, minmax(0, 1fr))`,
+        }}
+      >
+        <div className="bg-news-dark text-white font-malayalam font-bold text-2xl px-4 py-3 flex items-end">
+          {participantLabel}
+        </div>
+        {data.headers.map((h, i) => (
+          <div
+            key={i}
+            className="bg-news-dark text-white font-anek-malayalam font-bold text-xl leading-tight px-2 py-3 flex items-end justify-center text-center border-l border-white/15"
+          >
+            <span className="line-clamp-3">{h}</span>
+          </div>
+        ))}
+        <div className="bg-news-red text-white font-display font-bold text-2xl uppercase tracking-wider flex items-end justify-center py-3">
+          Total
+        </div>
+
+        {data.rows.map((row, r) => {
+          const zebra = r % 2 === 0 ? 'bg-white' : 'bg-slate-50'
+          return (
+            <React.Fragment key={row.category}>
+              <div
+                className={`${zebra} px-4 flex items-center font-malayalam font-bold text-3xl text-news-black border-t border-slate-200 min-w-0`}
+              >
+                <span className="truncate">{row.category}</span>
+              </div>
+              {row.values.map((v, i) => (
+                <div
+                  key={i}
+                  className={`flex items-center justify-center font-mono text-4xl font-bold border-t border-l border-slate-200 ${
+                    row.firsts?.[i] ? 'bg-green-600 text-white' : `${zebra} text-slate-800`
+                  }`}
+                >
+                  {v > 0 ? v : <span className="text-slate-300 text-2xl">·</span>}
+                </div>
+              ))}
+              <div className="flex items-center justify-center font-mono text-5xl font-bold text-news-red bg-news-red/10 border-t border-l border-slate-300">
+                {row.total}
+              </div>
+            </React.Fragment>
+          )
+        })}
       </div>
     </div>
   )

@@ -1,0 +1,9 @@
+/*
+ * Live screen colours follow the event's theme. The slides use the broadcast names below;
+ * for the classic theme they resolve to the original #dc143c / #8b0000-ish / #ffd700.
+ */
+.live-root {
+  --color-news-red: hsl(var(--primary));
+  --color-news-dark: color-mix(in srgb, hsl(var(--primary)) 55%, black);
+  --color-news-gold: hsl(var(--accent-on-dark));
+}
