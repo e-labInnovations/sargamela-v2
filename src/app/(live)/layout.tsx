@@ -46,8 +46,11 @@ const notoSansMalayalam = Noto_Sans_Malayalam({
 
 /** The current event's theme settings, or null (no event / no settings: classic). */
 const getLiveTheme = async (): Promise<EventSetting['theme'] | null> => {
+  // headers() first: it makes /live render per request, so `next build` (no database) never
+  // reaches getPayload.
+  const requestHeaders = await headers()
   const payload = await getPayload({ config: configPromise })
-  const { event } = await resolveCurrentEvent({ payload, headers: await headers() })
+  const { event } = await resolveCurrentEvent({ payload, headers: requestHeaders })
   if (!event) return null
   try {
     return (await getCachedEventSettings(event.id, 0)()).theme ?? null
