@@ -4,12 +4,16 @@ This file has four parts:
 
 1. **Go-live of the multi-event version** (one time): moves the site from the old database to a
    new one. Read it fully before the day.
-2. **Later deploys**: the routine for every release after that.
+2. **Later deploys**: a short pointer. Releases are built by GitHub and deployed with
+   `./deploy.sh`; the one-time server setup is in [ci-cd-setup.md](ci-cd-setup.md).
 3. **Subdomains, proxy and TLS**: nginx, DNS and certificates for event subdomains.
 4. **Later schema changes**: for developers.
 
-Commands are for the aaPanel terminal on the VPS, run in the site folder (the folder with
-`package.json`). `<db_user>`, `<db_password>` and the database names are placeholders: use your
+Commands are for the aaPanel terminal on the VPS, run in the old checkout
+(`/www/wwwroot/sargamela.elabins.com/sargamela-v2`, the folder with `package.json`). The go-live
+database steps need the source code and `pnpm`, so they run there. If the CI/CD deploys from
+[ci-cd-setup.md](ci-cd-setup.md) are already set up, the site itself runs from `app/` instead:
+steps 5, 9, 10 and "Roll back" below say what changes. `<db_user>`, `<db_password>` and the database names are placeholders: use your
 own.
 
 General rules:
@@ -19,8 +23,9 @@ General rules:
   holds a single `dev` row).
 - Commands that load Payload get `NODE_ENV=production`, so Payload never changes a schema
   by itself.
-- `pnpm build` reads the database (pages are rendered at build time), so `.env` must point at
-  the right database **before** you build.
+- In the old checkout, `pnpm build` reads the database (pages are rendered at build time), so
+  `.env` must point at the right database **before** you build. (Builds made by GitHub never
+  touch a database.)
 - Use `npx pnpm@10 ...` for every pnpm command (pnpm 11 is refused by `package.json`).
 
 ## Go-live of the multi-event version (one time)
@@ -185,8 +190,10 @@ NEW_URL="postgresql://<db_user>:<db_password>@127.0.0.1:5432/$NEW_DB"
 
 ### Step 5: stop the site and get the new code
 
-1. aaPanel -> Website -> Node project -> **Stop**.
-2. Get the new code and install:
+1. Stop the site: aaPanel -> Website -> Node project -> **Stop** (old checkout). If the site
+   already runs from `app/` (CI/CD setup), run `pm2 stop sargamela` instead.
+2. Get the new code and install it in the **old checkout** (this is for the go-live commands
+   in steps 6 to 8; the site itself comes from CI with `./deploy.sh`):
 
    ```bash
    git fetch origin
@@ -253,7 +260,8 @@ in the new format, and verify would then report the `users` row as different.
 ### Step 9: switch the site to the new database
 
 Edit `.env` (aaPanel file manager, or `nano .env`) and change only `DATABASE_URL` to the
-new database:
+new database. With the CI/CD setup the file to edit is `app/shared/.env`, not the checkout's
+`.env`:
 
 ```
 DATABASE_URL=postgresql://<db_user>:<db_password>@127.0.0.1:5432/sargamela_new
@@ -261,8 +269,13 @@ DATABASE_URL=postgresql://<db_user>:<db_password>@127.0.0.1:5432/sargamela_new
 
 ### Step 10: build and start
 
-`NEXT_PUBLIC_SERVER_URL` is baked into the build, so check it first. It must print the
-public URL:
+**With the CI/CD setup** ([ci-cd-setup.md](ci-cd-setup.md), section 9): skip the rest of this
+step. Run the first `./deploy.sh` from `app/` instead. It backs up the new database, installs
+the newest CI build and starts it. `NEXT_PUBLIC_SERVER_URL` comes from the GitHub build
+(default `https://sargamela.elabins.com`), so there is nothing to check here.
+
+**Old checkout only** (no CI/CD setup yet): `NEXT_PUBLIC_SERVER_URL` is baked into the build, so
+check it first. It must print the public URL:
 
 ```bash
 grep NEXT_PUBLIC_SERVER_URL .env    # must print https://sargamela.elabins.com
@@ -311,7 +324,10 @@ keep the dump file and `OLD_DB` until you are sure you will not roll back.
    cp ~/sargamela-env-before-golive .env
    ```
 
-3. Redeploy the previous build:
+3. Redeploy the previous build (**old checkout only**; if the site runs from `app/`, set
+   `DATABASE_URL` in `app/shared/.env` back to the old database and run
+   `./deploy.sh <previous sha>` instead, or see "Going back to the old checkout" in
+   [ci-cd-setup.md](ci-cd-setup.md)):
 
    ```bash
    git checkout "$(cat ~/sargamela-previous-commit)"
@@ -362,22 +378,26 @@ Your numbers will differ if data changed since.
 
 ## Later deploys
 
-For every release after the go-live:
+Releases are built by GitHub when you push to `main` (checks, then a build attached to the
+`deploy-latest` release). To deploy, run on the VPS:
 
-1. **Stop the site** (aaPanel -> Node project -> Stop).
-2. **Back up** (`pg_dump`, see step 2 above, with the database in `.env`) and check the dump.
-3. `git pull`, `npx pnpm@10 install --frozen-lockfile`.
-4. `NODE_ENV=production npx pnpm@10 payload migrate` (applies new files in `src/migrations/`,
-   if any; uses `DATABASE_URL` from `.env`).
-5. `npx pnpm@10 build`, then **Start**.
+```bash
+cd /www/wwwroot/sargamela.elabins.com/app
+./deploy.sh
+```
 
-The server also applies pending migrations when it starts (`prodMigrations` in
-`src/payload.config.ts`), but never during `pnpm build`. If you forget step 4 and a release
-has a migration, the build fails without changing the database: run step 4 and build again.
+The script takes a database backup first, installs the build, restarts the site and rolls back
+by itself if the site does not answer. One-time setup, every option (`<sha>`, `--rollback`,
+`--list`, `--no-backup`, ...) and how to restore a backup are in
+[ci-cd-setup.md](ci-cd-setup.md). Migrations run when the new release starts (`prodMigrations`
+in `src/payload.config.ts`); you do not run `payload migrate` by hand.
 
 ### Roll back a later deploy
 
-1. **Stop the site.**
+`./deploy.sh --rollback` only swaps the code back; it does not undo migrations. If a release
+added a migration and you need the old schema back, do this:
+
+1. **Stop the site** (`pm2 stop sargamela`).
 2. Empty the schema, then restore the backup into it. Do **not** use `pg_restore --clean`: it
    only drops what is in the dump, so tables a migration added survive and break the restore.
    Run as the owner of the database (if the schema ends up owned by another role, also run
@@ -389,9 +409,12 @@ has a migration, the build fails without changing the database: run step 4 and b
    echo $?   # must be 0
    ```
 
-3. Redeploy the previous build (check out the previous commit, install, build), then start.
-   Restoring only the database is not enough: the new build would run its migrations again on
-   start.
+   The backups `./deploy.sh` takes are plain SQL (`.sql.gz`), not `pg_restore` dumps. Restore
+   one into the emptied schema with `gunzip -c <file>.sql.gz | psql "<DATABASE_URL>"` instead
+   of the `pg_restore` line.
+3. Redeploy the previous build: `./deploy.sh <previous sha>` (`./deploy.sh --list-builds` shows
+   what is available), then `pm2 ls`. Restoring only the database is not enough: the new build
+   would run its migrations again on start.
 
 ## Subdomains, proxy and TLS
 
@@ -600,7 +623,7 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
 | Certificate renewal fails | The DNS API token expired or lost the permission. Update it under **DNS API** in aaPanel and renew. |
 | `2026.sargamela.elabins.com` does not resolve | The wildcard A record is missing, or DNS has not propagated yet (`dig +short 2026.sargamela.elabins.com`). |
 | Preview cookie "does not work" on another subdomain | It is host-scoped. Open `/next/preview-event?event=<slug>` on that host too. |
-| 502 Bad Gateway | The Node project is stopped or not on port 3000. Start it in aaPanel and check `curl -I http://127.0.0.1:3000/` on the VPS. |
+| 502 Bad Gateway | The site is stopped or not on port 3000. Check `pm2 ls` (CI/CD setup) or start the Node project in aaPanel (old checkout), then check `curl -I http://127.0.0.1:3000/` on the VPS. |
 
 ## Later schema changes (developers)
 
@@ -608,7 +631,8 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
    `npx pnpm@10 payload migrate:create <name>` (it compares the config with the last snapshot
    in `src/migrations/`). Commit the new files in `src/migrations/` and the updated
    `src/migrations/index.ts`.
-2. Deploy as in "Later deploys" (back up first).
+2. Push to `main`, wait for the build, then deploy as in "Later deploys" (`./deploy.sh` backs up
+   first).
 
 The go-live schema is the single migration `20261214_003042_initial`. Integration tests do not
 use migrations: they push the current schema into the `sargamela_test` database.

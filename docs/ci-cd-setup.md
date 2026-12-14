@@ -1,0 +1,307 @@
+# CI/CD setup and everyday deploys
+
+GitHub builds the site and the VPS only unpacks it. Nothing is built on the server any more.
+
+Commands below are for the **aaPanel terminal on the VPS, as root**. The site folder is
+`/www/wwwroot/sargamela.elabins.com`.
+
+## 1. What happens when you push
+
+1. You push to `main` (or start the workflow by hand: GitHub -> Actions -> `build` -> Run workflow).
+2. The `checks` job runs: typecheck, lint and the integration tests (against a throwaway
+   Postgres that exists only on GitHub).
+3. If they pass, the `build` job builds the site on a Linux x64 machine. The build never touches
+   a database. It produces `sargamela-<full commit sha>.tar.gz`.
+4. The tarball is attached to the **`deploy-latest`** release. This is a rolling "pre-release",
+   not a version release. The newest 5 builds are kept; older ones are deleted.
+
+Where to look:
+
+- Progress and failures: <https://github.com/e-labInnovations/sargamela-v2/actions/workflows/build.yml>
+- The builds you can deploy: <https://github.com/e-labInnovations/sargamela-v2/releases/tag/deploy-latest>
+  (or `./deploy.sh --list-builds` on the server).
+
+Nothing is deployed by GitHub. **You deploy by running `./deploy.sh` on the VPS** (section 12).
+The repo is public, so the server downloads the build with plain `curl`. No token, no SSH key
+and no server access is stored in GitHub.
+
+Sections 2 to 8 are one-time setup on the VPS: do them once, before the first deploy. None of
+them stops the running site.
+
+## 2. Check the server
+
+```bash
+uname -m              # must print x86_64
+node --version        # must be v24.22.3 or newer
+pm2 --version
+python3 --version
+pg_dump --version
+psql --version
+```
+
+- **`uname -m`** must be `x86_64`: the build is made for that. Anything else: stop and ask a
+  developer.
+- **`node`**: the app is started by pm2 with whichever `node` is on `PATH` in the shell where you
+  run `./deploy.sh`. In the aaPanel terminal that is the Node version chosen in aaPanel's Node
+  version manager (App Store -> Node.js version manager -> set the command-line version to 24.x).
+  If you use nvm: `nvm install 24.24.0 && nvm use 24.24.0`. Open a fresh terminal and run
+  `node --version` again to be sure.
+- **`pg_dump`** is used for the backup before every deploy. Its major version must be the same
+  as, or newer than, the database server's. Compare with the server's version:
+
+  ```bash
+  psql "<DATABASE_URL>" -Atc 'SELECT version();'
+  ```
+
+  (`<DATABASE_URL>` is the `DATABASE_URL=` value in the old `sargamela-v2/.env`.) If `pg_dump` is
+  older than the server, the backup fails and the deploy stops (see section 12, `--no-backup`).
+
+## 3. Create the folders
+
+```bash
+cd /www/wwwroot/sargamela.elabins.com
+mkdir -p app/releases app/shared/media app/shared/logs app/shared/backups
+```
+
+The layout is:
+
+```
+app/
+  deploy.sh            the deploy script (section 7)
+  current -> releases/<sha>   the live release (made by deploy.sh)
+  releases/<sha>/      unpacked builds (newest 5 kept)
+  shared/
+    .env               settings and secrets, used by every release
+    media/             uploaded images (MEDIA_DIR)
+    logs/              pm2-out.log and pm2-error.log
+    backups/           database dumps (newest 10 kept)
+    previous           name of the release --rollback goes to
+```
+
+## 4. Copy the settings file
+
+```bash
+cp sargamela-v2/.env app/shared/.env
+echo 'MEDIA_DIR=/www/wwwroot/sargamela.elabins.com/app/shared/media' >> app/shared/.env
+chmod 600 app/shared/.env
+```
+
+`MEDIA_DIR` tells the site where uploaded images live, outside the releases, so they survive
+every deploy. `DATABASE_URL` is read from this file, by the app and by the backup.
+
+If the file does not end with a newline, the `echo` may glue `MEDIA_DIR` onto the last line.
+Check with `tail -n 3 app/shared/.env` (do not paste the output anywhere: it holds secrets) and
+fix it with `nano` if needed.
+
+`NEXT_PUBLIC_SERVER_URL` is **not** read from this file at runtime: it is fixed when GitHub builds
+(section 9).
+
+## 5. Copy the uploaded images
+
+```bash
+cp -a sargamela-v2/public/media/. app/shared/media/
+find sargamela-v2/public/media -type f | wc -l
+find app/shared/media -type f | wc -l
+```
+
+The two numbers must be equal. The old folder is left alone, so the current site keeps working.
+
+If people upload images between now and the first deploy, run the `cp -a` line again right
+before the first deploy (it is safe to repeat).
+
+## 6. Save the old process details and stop it restarting by itself
+
+```bash
+pm2 describe sargamela > app/shared/old-process.txt
+```
+
+This is your note of how the site runs today, for going back (section 11).
+
+If the site was created in aaPanel as a **Node project** (Website -> Node project), aaPanel can
+start it again by itself, and it would fight the new process for port 3000. Open the project in
+aaPanel and stop it there, and switch off any auto-start / daemon option for it. Do **not**
+delete the project: you want it for going back. The other pm2 apps (`Node-RED elabins ...`,
+`dafit-canvas`, `hope`) are never touched by any of this.
+
+nginx stays as it is: `location /` already proxies to `http://127.0.0.1:3000`, and the new
+process listens there too.
+
+## 7. Put `deploy.sh` on the server
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/e-labInnovations/sargamela-v2/main/scripts/deploy.sh -o app/deploy.sh
+chmod +x app/deploy.sh
+```
+
+Run the same two lines again whenever you want the newest version of the script. The script
+only needs to be in `app/`; releases do not contain it.
+
+**Make sure `DEPLOY_HOST` is not set on the server.** Run `echo "[$DEPLOY_HOST]"`: it must print
+`[]` (or `[local]`). `DEPLOY_HOST` exists for deploying from a laptop over ssh. If it is exported
+in a shell profile (`~/.bashrc`, `~/.profile`), `./deploy.sh` would try to `rsync` to that host
+instead of deploying here. Remove that line, or run `unset DEPLOY_HOST`.
+
+## 8. Optional: set the public URL for builds
+
+Only needed if the public address is not `https://sargamela.elabins.com`. In GitHub:
+Settings -> Secrets and variables -> Actions -> **Variables** -> New repository variable, name
+`NEXT_PUBLIC_SERVER_URL`, value the full address (no trailing slash). It takes effect on the
+next build. Without it, `https://sargamela.elabins.com` is used.
+
+## 9. Order with the multi-event go-live
+
+The multi-event go-live (`docs/deploy.md`, part 1) moves the site to a **new database**. Do it
+in this order:
+
+1. Do the go-live database steps in `docs/deploy.md` (steps 1 to 8: dump, legacy copy, new
+   database, schema, import, verify). Those steps use the old checkout
+   (`/www/wwwroot/sargamela.elabins.com/sargamela-v2`), which is fine.
+2. Instead of "step 9", put the **new** `DATABASE_URL` in `app/shared/.env`
+   (`nano app/shared/.env`).
+3. Instead of "step 10" (build and start), run the first `./deploy.sh` (section 10).
+
+If the go-live is already done and the old checkout already runs on the new database, just copy
+its `.env` in section 4 and carry on.
+
+Migrations that are not applied yet run when the new release starts. That is the step the
+deploy waits for before it says the site is healthy.
+
+## 10. First deploy
+
+Do this at a quiet time. The site is down for the few seconds between stopping the old process
+and the new one answering.
+
+```bash
+cd /www/wwwroot/sargamela.elabins.com/app
+./deploy.sh
+```
+
+It will:
+
+1. find the newest build on `deploy-latest` and download it;
+2. dump the database to `shared/backups/` (stops here, changing nothing, if the dump fails);
+3. unpack it into `releases/<sha>` and point `current` at it;
+4. delete the pm2 app `sargamela` (the old one) and start the new one from `current`;
+5. wait up to two minutes for `/api/health` to answer (this is where migrations run);
+6. keep the newest 5 releases and delete older ones.
+
+Then check:
+
+```bash
+pm2 ls                      # sargamela is "online"; the other apps are unchanged
+./deploy.sh --list          # current -> .../releases/<sha>
+curl -s http://127.0.0.1:3000/api/health     # {"ok":true}
+```
+
+And in a browser: the home page loads, you can log in to `/admin`, and an uploaded image
+opens. `pm2 describe sargamela` shows `exec cwd` ending in `releases/<sha>`: that is the build
+that is live.
+
+If the health check fails on this very first deploy there is no previous release to go back
+to: the script says so and exits with an error, and leaves the new files in place. Read the logs
+(`pm2 logs sargamela --lines 60 --nostream`), then either fix and rerun, or go back to the old
+checkout (section 11).
+
+## 11. Going back to the old checkout
+
+For the unlikely case that you want the old setup back:
+
+```bash
+pm2 delete sargamela
+cd /www/wwwroot/sargamela.elabins.com/sargamela-v2 && pm2 start npm --name sargamela -- start
+pm2 save
+```
+
+That is the usual form. **Compare it with `app/shared/old-process.txt`** (the saved
+`pm2 describe sargamela`: script, exec cwd, interpreter, args) and adapt it if the old process was
+started differently, for example from the aaPanel Node project. Only the app called `sargamela` is
+deleted; never run `pm2 delete all`.
+
+The old checkout has its own `.env` and `public/media`. Images uploaded since the first deploy
+are in `app/shared/media`, not there; copy them back with
+`cp -a app/shared/media/. sargamela-v2/public/media/`.
+
+## 12. Everyday use
+
+Always from `/www/wwwroot/sargamela.elabins.com/app`:
+
+| Command | What it does |
+| --- | --- |
+| `./deploy.sh` | Deploys the newest build on `deploy-latest`. |
+| `./deploy.sh <sha>` | Deploys the build of one commit. A short sha (7+ characters) works. |
+| `./deploy.sh --rollback` | Goes back to the previous release. **Code only: database migrations are not undone** (see below). No backup is taken. Running it twice switches back to the newer one. |
+| `./deploy.sh --list` | Shows `current`, `previous` and the releases on the server. |
+| `./deploy.sh --list-builds` | Shows the builds that can be downloaded. |
+| `./deploy.sh --no-backup` | Skips the database dump. Can be combined with a sha. |
+| `./deploy.sh --file <path>` | Deploys a tarball (or a `.zip` of one) you already downloaded. |
+
+After a push to `main`, wait for the green check in the Actions tab, then run `./deploy.sh`.
+
+### What a deploy does when something is wrong
+
+- **The backup fails** (`pg_dump` missing or older than the database, bad `DATABASE_URL`): nothing
+  has changed, the script exits with an error. Fix the cause, or rerun with `--no-backup` if you
+  accept deploying without a fresh dump.
+- **The new release does not answer** within about two minutes: the script switches back to the
+  previous release by itself, prints the last log lines and exits with an error.
+- **A migration fails**: the site may answer, but the script reports `a migration failed` and
+  exits with an error. It does **not** roll back on its own, because the database may already
+  be partly changed and the old code may not work with it. Read the message, fix the cause, then
+  `pm2 restart sargamela` and open `/api/health` to retry (migrations can be run again safely).
+  Get a developer if it is not obvious.
+
+### Rolling back
+
+`./deploy.sh --rollback` only swaps the code back to the previous release and restarts it. It
+does **not** undo database migrations. If the release you are leaving added a migration, the
+old code runs on the new schema; that is usually fine for additive changes and wrong for
+destructive ones. If in doubt, restore the backup as well (below).
+
+### Backups
+
+Each deploy first writes `shared/backups/<UTC date>-<time>-<short sha>.sql.gz`. The newest 10
+are kept. List them:
+
+```bash
+ls -lh /www/wwwroot/sargamela.elabins.com/app/shared/backups
+```
+
+To restore one into an empty or scratch database (or over the live one, see the warning):
+
+```bash
+pm2 stop sargamela
+gunzip -c /www/wwwroot/sargamela.elabins.com/app/shared/backups/<file>.sql.gz | psql "<DATABASE_URL>"
+pm2 start sargamela
+```
+
+**Restoring overwrites.** The dump is plain SQL: loading it into a database that already has
+tables fails or mixes old and new data. Restore into a new empty database and point
+`shared/.env` at it, or empty the schema first (the `DROP SCHEMA public CASCADE` command in "Roll back a later
+deploy" in `docs/deploy.md`). Stop the app first (`pm2 stop sargamela`), as above, so nothing writes while
+you restore. After restoring older data, deploy or roll back to the code that matches it.
+
+### Logs
+
+```bash
+tail -n 100 /www/wwwroot/sargamela.elabins.com/app/shared/logs/pm2-out.log
+tail -n 100 /www/wwwroot/sargamela.elabins.com/app/shared/logs/pm2-error.log
+pm2 logs sargamela --lines 60 --nostream
+```
+
+Logs live in `shared/logs`, so they survive deploys.
+
+### Settings you can override
+
+These are environment variables for one run, for example `DEPLOY_KEEP=8 ./deploy.sh`. The defaults
+are what this guide assumes:
+
+| Variable | Default |
+| --- | --- |
+| `DEPLOY_ROOT` | `/www/wwwroot/sargamela.elabins.com/app` |
+| `DEPLOY_APP` | `sargamela` (the pm2 app name) |
+| `DEPLOY_PORT` | `3000` (only used for the health check; the app itself listens on the port in `ecosystem.config.cjs`) |
+| `DEPLOY_HEALTH_PATH` | `/api/health` |
+| `DEPLOY_KEEP` | `5` (releases kept) |
+| `DEPLOY_REPO` | `e-labInnovations/sargamela-v2` |
+| `DEPLOY_RELEASE_TAG` | `deploy-latest` |
+| `DEPLOY_HOST` | unset = deploy on this machine. Leave it unset on the VPS. |

@@ -1,8 +1,10 @@
 # Payload Website Template
 
+[![build](https://github.com/e-labInnovations/sargamela-v2/actions/workflows/build.yml/badge.svg)](https://github.com/e-labInnovations/sargamela-v2/actions/workflows/build.yml)
+
 > **Sargamela deploys:** see [docs/deploy.md](docs/deploy.md): the one-time go-live of the
 > multi-event version (new database, `payload migrate`, then
-> `scripts/import-legacy.ts` and `scripts/verify-import.ts`), later deploys, rollback, and the
+> `scripts/import-legacy.ts` and `scripts/verify-import.ts`), deploys with `./deploy.sh` (setup in [docs/ci-cd-setup.md](docs/ci-cd-setup.md)), rollback, and the
 > subdomain / nginx / TLS setup. Never run `pnpm dev` against a real database.
 
 This is the official [Payload Website Template](https://github.com/payloadcms/payload/blob/main/templates/website). Use it to power websites, blogs, or portfolios from small to enterprise. This repo includes a fully-working backend, enterprise-grade admin panel, and a beautifully designed, production-ready website.
@@ -49,7 +51,7 @@ pnpx create-payload-app my-project -t website
 1. `pnpm install && pnpm dev` to install dependencies and start the dev server
 1. open `http://localhost:3000` to open the app in your browser
 
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then check out [Production](#production) once you're ready to build and serve your app, and [Deployment](#deployment) when you're ready to go live.
+That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then see [Deploying](#deploying) when you're ready to go live.
 
 ## How it works
 
@@ -237,69 +239,14 @@ That's it! The Docker instance will help you get up and running quickly while al
 
 Each yearly fest is an event (tenant). To start a new year, open an event in the admin panel and use the clone action; it copies settings, SEO, categories, participants, items and pages into a new inactive event. There is no seed script. Go-live (new database, `initial` migration, one-time legacy import) is described in `docs/deploy.md`.
 
-## Production
+## Deploying
 
-To run Payload in production, you need to build and start the Admin panel. To do so, follow these steps:
-
-1. Invoke the `next build` script by running `pnpm build` or `npm run build` in your project root. This creates a `.next` directory with a production-ready admin bundle.
-1. Finally run `pnpm start` or `npm run start` to run Node in production and serve Payload from the `.build` directory.
-1. When you're ready to go live, see Deployment below for more details.
-
-### Deploying to Vercel
-
-This template can also be deployed to Vercel for free. You can get started by choosing the Vercel DB adapter during the setup of the template or by manually installing and configuring it:
-
-```bash
-pnpm add @payloadcms/db-vercel-postgres
-```
-
-```ts
-// payload.config.ts
-import { vercelPostgresAdapter } from '@payloadcms/db-vercel-postgres'
-
-export default buildConfig({
-  // ...
-  db: vercelPostgresAdapter({
-    pool: {
-      connectionString: process.env.POSTGRES_URL || '',
-    },
-  }),
-  // ...
-```
-
-We also support Vercel's blob storage:
-
-```bash
-pnpm add @payloadcms/storage-vercel-blob
-```
-
-```ts
-// payload.config.ts
-import { vercelBlobStorage } from '@payloadcms/storage-vercel-blob'
-
-export default buildConfig({
-  // ...
-  plugins: [
-    vercelBlobStorage({
-      collections: {
-        [Media.slug]: true,
-      },
-      token: process.env.BLOB_READ_WRITE_TOKEN || '',
-    }),
-  ],
-  // ...
-```
-
-There is also a simplified [one click deploy](https://github.com/payloadcms/payload/tree/templates/with-vercel-postgres) to Vercel should you need it.
-
-### Self-hosting
-
-Before deploying your app, you need to:
-
-1. Ensure your app builds and serves in production. See [Production](#production) for more details.
-2. You can then deploy Payload as you would any other Node.js or Next.js application either directly on a VPS, DigitalOcean's Apps Platform, via Coolify or more. More guides coming soon.
-
-You can also deploy your app manually, check out the [deployment documentation](https://payloadcms.com/docs/production/deployment) for full details.
+Push to `main`: GitHub runs the checks (typecheck, lint, integration tests) and builds the site
+on a Linux x64 runner, then attaches the build to the rolling `deploy-latest` release. On the VPS,
+run `./deploy.sh`: it backs up the database, installs the build and restarts the site, and goes
+back by itself if the new release does not answer. One-time server setup and everyday commands:
+[docs/ci-cd-setup.md](docs/ci-cd-setup.md). The multi-event go-live, subdomains and schema
+changes: [docs/deploy.md](docs/deploy.md).
 
 ## Testing
 
