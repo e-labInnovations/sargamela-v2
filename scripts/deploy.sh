@@ -78,6 +78,10 @@ for bin in $REQUIRED_BINS; do
   command -v "$bin" >/dev/null || die "$bin is not installed"
 done
 
+# Make the target obvious: a DEPLOY_HOST inherited from a shell profile would
+# otherwise send a deploy somewhere unexpected without a word.
+log "target: $REMOTE ($ROOT)"
+
 # ---------------------------------------------------------------- remote ops
 
 # Everything that touches the server lives in one heredoc, so a deploy is a
@@ -297,10 +301,13 @@ if [ "$BACKUP" -eq 1 ]; then
   esac
   [ -n "$DB_URL" ] || { echo "no DATABASE_URL found in $ROOT/shared/.env" >&2; backup_failed; }
 
+  # A dump holds the whole database, password hashes included: root only.
   mkdir -p "$ROOT/shared/backups"
+  chmod 700 "$ROOT/shared/backups"
   BACKUP_FILE="$ROOT/shared/backups/$(date -u +%Y%m%d-%H%M%S)-${SHA:0:7}.sql.gz"
   echo "backing up the database to $BACKUP_FILE"
-  if ! pg_dump "$DB_URL" | gzip > "$BACKUP_FILE"; then
+  # umask 077 in a subshell: the file is created 0600; pipefail (inherited) still reports a pg_dump failure.
+  if ! ( umask 077; pg_dump "$DB_URL" | gzip > "$BACKUP_FILE" ); then
     backup_failed "$BACKUP_FILE"
   fi
   unset DB_URL DB_LINE
