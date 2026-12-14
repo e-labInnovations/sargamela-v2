@@ -25,3 +25,7 @@ node_modules/
 tsconfig.tsbuildinfo
 next-env.d.ts
 /imports
+
+# Deploy artifact staging
+/dist/
+/sargamela-*.tar.gz
