@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildThemeCss } from '@/themes/buildThemeCss'
-import { COLOR_MODE_STORAGE_KEY, COLOR_MODES } from '@/themes/colorMode'
+import {
+  buildInitScript,
+  COLOR_MODE_STORAGE_KEY,
+  COLOR_MODES,
+  pickInitialMode,
+  type ColorMode,
+} from '@/themes/colorMode'
 import { PRESET_IDS, PRESETS, THEME_OPTIONS, resolveTheme } from '@/themes/presets'
 import { contrastRatio, hexToHslTriplet, parseHex, type TokenSet } from '@/themes/tokens'
 
@@ -133,5 +139,56 @@ describe('hex parsing', () => {
     for (const bad of ['abc', '#abcd', '#gggggg', 'red', '', '#aabbcc;']) {
       expect(parseHex(bad)).toBeNull()
     }
+  })
+})
+
+describe('pickInitialMode and init script', () => {
+  const base = { stored: null, eventDefault: 'light', allowToggle: true, prefersDark: false }
+
+  it('stored dark + toggle on -> dark', () => {
+    expect(pickInitialMode({ ...base, stored: 'dark' })).toBe('dark')
+  })
+  it('stored dark + toggle off -> event default', () => {
+    expect(pickInitialMode({ ...base, stored: 'dark', allowToggle: false })).toBe('light')
+    expect(
+      pickInitialMode({ ...base, stored: 'light', allowToggle: false, eventDefault: 'dark' }),
+    ).toBe('dark')
+  })
+  it('system default follows prefersDark', () => {
+    expect(pickInitialMode({ ...base, eventDefault: 'system', prefersDark: true })).toBe('dark')
+    expect(pickInitialMode({ ...base, eventDefault: 'system', prefersDark: false })).toBe('light')
+  })
+  it('invalid stored value -> default', () => {
+    expect(pickInitialMode({ ...base, stored: 'purple', eventDefault: 'dark' })).toBe('dark')
+    expect(pickInitialMode({ ...base, stored: 'system' })).toBe('light')
+  })
+
+  const run = (
+    opts: { defaultMode: ColorMode; allowToggle: boolean },
+    stored: string | null,
+    dark = false,
+  ) => {
+    const attrs: Record<string, string> = {}
+    const win = {
+      localStorage: { getItem: (k: string) => (k === COLOR_MODE_STORAGE_KEY ? stored : null) },
+      matchMedia: () => ({ matches: dark }),
+    }
+    const doc = { documentElement: { setAttribute: (k: string, v: string) => (attrs[k] = v) } }
+    new Function('window', 'document', buildInitScript(opts))(win, doc)
+    return attrs['data-theme']
+  }
+  it('inline script agrees with pickInitialMode', () => {
+    for (const defaultMode of ['light', 'dark', 'system'] as const)
+      for (const allowToggle of [true, false])
+        for (const stored of [null, 'light', 'dark', 'junk'])
+          for (const dark of [true, false])
+            expect(run({ defaultMode, allowToggle }, stored, dark)).toBe(
+              pickInitialMode({
+                stored,
+                eventDefault: defaultMode,
+                allowToggle,
+                prefersDark: dark,
+              }),
+            )
   })
 })

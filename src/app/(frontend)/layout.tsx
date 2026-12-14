@@ -17,10 +17,17 @@ import { getRequestURL } from '@/utilities/getRequestURL'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
-import type { EventSeo, Media as MediaType } from '@/payload-types'
+import type { EventSeo, EventSetting, Media as MediaType } from '@/payload-types'
 import { resolveCurrentEvent } from '@/utilities/events/getCurrentEvent'
 import { PreviewBar } from '@/components/PreviewBar'
-import { EventSeoMissingError, getCachedEventSeo } from '@/utilities/events/getEventSettings'
+import {
+  EventSeoMissingError,
+  EventSettingsMissingError,
+  getCachedEventSeo,
+  getCachedEventSettings,
+} from '@/utilities/events/getEventSettings'
+import { buildThemeCss } from '@/themes/buildThemeCss'
+import { resolveTheme } from '@/themes/presets'
 
 // Configure Google Fonts
 const oswald = Oswald({
@@ -50,21 +57,34 @@ const notoSansMalayalam = Noto_Sans_Malayalam({
 })
 
 /**
- * SEO document of the current event, or null when there is no current event / the event has
- * no SEO document (the page then renders the no-event message). Deduped per request.
+ * SEO document and theme settings of the current event. `seo` is null when there is no current
+ * event / SEO document (the page then renders the no-event message); `theme` is null when there
+ * is no event or settings document (rendered as classic light). Deduped per request.
  */
 const getRequestEventSeo = cache(
-  async (): Promise<{ seo: EventSeo | null; previewEventName: string | null }> => {
+  async (): Promise<{
+    seo: EventSeo | null
+    previewEventName: string | null
+    theme: EventSetting['theme'] | null
+  }> => {
     const payload = await getPayload({ config: configPromise })
     const { event, source } = await resolveCurrentEvent({ payload, headers: await headers() })
-    if (!event) return { seo: null, previewEventName: null }
+    if (!event) return { seo: null, previewEventName: null, theme: null }
     const previewEventName = source === 'preview' ? event.name : null
-    try {
-      return { seo: await getCachedEventSeo(event.id, 1)(), previewEventName }
-    } catch (error) {
-      if (error instanceof EventSeoMissingError) return { seo: null, previewEventName }
-      throw error
-    }
+    const [seo, theme] = await Promise.all([
+      getCachedEventSeo(event.id, 1)().catch((error) => {
+        if (error instanceof EventSeoMissingError) return null
+        throw error
+      }),
+      getCachedEventSettings(event.id, 0)().then(
+        (settings) => settings.theme ?? null,
+        (error) => {
+          if (error instanceof EventSettingsMissingError) return null
+          throw error
+        },
+      ),
+    ])
+    return { seo, previewEventName, theme }
   },
 )
 
@@ -72,7 +92,8 @@ const getSEOData = async (): Promise<EventSeo | null> => (await getRequestEventS
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const { isEnabled } = await draftMode()
-  const { seo, previewEventName } = await getRequestEventSeo()
+  const { seo, previewEventName, theme } = await getRequestEventSeo()
+  const resolvedTheme = resolveTheme(theme)
 
   return (
     <html
@@ -85,10 +106,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         notoSansMalayalam.variable,
       )}
       lang="en"
+      data-fest-theme={resolvedTheme.id}
+      data-color-toggle={resolvedTheme.allowVisitorToggle ? 'on' : 'off'}
       suppressHydrationWarning
     >
       <head>
-        <InitTheme />
+        <style id="fest-theme" dangerouslySetInnerHTML={{ __html: buildThemeCss(resolvedTheme) }} />
+        <InitTheme
+          defaultMode={resolvedTheme.defaultMode}
+          allowToggle={resolvedTheme.allowVisitorToggle}
+        />
         {/* Favicon */}
         {seo?.favicon ? (
           <link

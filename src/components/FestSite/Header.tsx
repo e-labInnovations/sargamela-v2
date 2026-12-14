@@ -2,6 +2,7 @@ import { Menu, X, RefreshCw } from 'lucide-react'
 import { EventSetting } from '@/payload-types'
 import { cn } from '@/utilities/ui'
 import { Media } from '../Media'
+import ColorModeToggle from './ColorModeToggle'
 
 interface HeaderProps {
   settings: EventSetting
@@ -75,6 +76,8 @@ const Header = ({
             </span>
           </div>
         )}
+
+        <ColorModeToggle />
 
         {/* Menu button */}
         <button

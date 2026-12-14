@@ -3,6 +3,7 @@
 import { Link } from '@payloadcms/ui'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Home, Trophy, Table, Radio, Tv } from 'lucide-react'
+import ColorModeToggle from './ColorModeToggle'
 
 type Section = 'home' | 'scoreboard' | 'categories' | 'news'
 
@@ -32,9 +33,12 @@ const MobileMenuOverlay = ({
           <div className="p-4 space-y-3">
             {/* Navigation Links */}
             <div className="space-y-2">
-              <p className="text-xs text-gray-500 uppercase tracking-wide mb-2 px-2 font-bold">
-                Navigation
-              </p>
+              <div className="flex items-center justify-between mb-2 px-2">
+                <p className="text-xs text-gray-500 uppercase tracking-wide font-bold">
+                  Navigation
+                </p>
+                <ColorModeToggle />
+              </div>
 
               <button
                 onClick={() => scrollToSection('home')}
