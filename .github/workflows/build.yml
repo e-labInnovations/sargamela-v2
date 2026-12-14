@@ -110,7 +110,8 @@ jobs:
           # Keeps Payload from running prod migrations against DATABASE_URL
           # while `next build` collects page data in forked workers.
           PAYLOAD_DISABLE_PROD_MIGRATIONS: 'true'
-          NODE_OPTIONS: '--no-deprecation --max-old-space-size=8000'
+          # No NODE_OPTIONS here: `pnpm build` sets it itself through cross-env
+          # (package.json), which would override anything set in this step.
         run: pnpm build
 
       - name: Assemble artifact
@@ -118,7 +119,11 @@ jobs:
           SARGAMELA_REQUIRE_LINUX_SHARP: '1'
         run: bash scripts/assemble-artifact.sh "$GITHUB_SHA"
 
+      # Only main publishes. A manual run on another branch still builds and
+      # assembles (proving the branch builds) but must not replace or prune
+      # the builds the server deploys from.
       - name: Publish to the rolling release
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
