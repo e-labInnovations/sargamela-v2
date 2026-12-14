@@ -5,7 +5,7 @@ import config from '@/payload.config'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { createTestEvent, deleteTestEvent, uniqueSlug } from './helpers/events'
-import { createTestUser, deleteTestUser } from './helpers/users'
+import { createTestUser, deleteTestUser, ensureBaselineSuperAdmin } from './helpers/users'
 
 let payload: Payload
 let userId: string
@@ -28,16 +28,8 @@ const importCsv = async (eventId: string, csv: string, asUserId: string = userId
 describe('bulk import (import-export plugin)', () => {
   beforeAll(async () => {
     payload = await getPayload({ config: await config })
-    const users = await payload.find({ collection: 'users', limit: 1 })
-    if (users.docs[0]) {
-      userId = users.docs[0].id
-    } else {
-      const created = await payload.create({
-        collection: 'users',
-        data: { email: `import-${uniqueSlug('u')}@example.com`, password: 'test-password-1', role: 'super-admin' },
-      })
-      userId = created.id
-    }
+    // A super admin, whatever other (event admin) users are left in the database.
+    userId = (await ensureBaselineSuperAdmin(payload)).id
   })
 
   afterAll(async () => {
