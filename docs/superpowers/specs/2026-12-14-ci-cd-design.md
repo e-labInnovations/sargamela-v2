@@ -120,11 +120,17 @@ Commands: `./deploy.sh`, `./deploy.sh <sha>`, `./deploy.sh --file <path>`, `--ro
 `--list`, `--list-builds`. Layout: `<root>/releases/<sha>`, `<root>/current` symlink,
 `<root>/shared/{.env,media,logs,previous,backups}`.
 
-Flow: download (or take `--file`) → verify tarball → unpack into `releases/<sha>` → symlink
-`shared/.env` into the release → **database backup** → flip `current` → pm2 restart → poll the
-health path (migrations run here) → on failure switch back and print logs → scan new log lines
-for "Error running migration" and stop loudly (no auto-rollback, as in pika) → confirm pm2 runs
-the new release → record `previous`, `pm2 save`, prune old releases.
+Flow: download (or take `--file`) → verify tarball → **database backup** → unpack into
+`releases/<sha>` (the live release is never unpacked over) → symlink `shared/.env` into the
+release → flip `current` → pm2 delete, wait for the port to come free (abort and restore if
+something else still serves it) → pm2 start → poll the health path (migrations run here) →
+confirm pm2 shows the new release online with no restarts → record `previous` (unchanged when
+redeploying the live sha), `pm2 save`, prune old releases. On failure: scan the new log lines for
+"Error running migration" / the dev-mode prompt; if found print MIGRATION FAILED with those lines,
+the note that migrations already committed in the batch are not undone, and the path of the
+backup just taken; then switch back to the previous release (keeps the site up on the old code)
+and exit 1. (Payload 3.x exits the process when a migration throws, so the new release never
+answers; there is no "up but behind" state to stop in.)
 
 ### Docs
 

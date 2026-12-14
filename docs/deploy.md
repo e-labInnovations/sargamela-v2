@@ -274,6 +274,14 @@ step. Run the first `./deploy.sh` from `app/` instead. It backs up the new datab
 the newest CI build and starts it. `NEXT_PUBLIC_SERVER_URL` comes from the GitHub build
 (default `https://sargamela.elabins.com`), so there is nothing to check here.
 
+Before that first `./deploy.sh`, check that the database was never changed by `payload dev` (a
+"dev push"). Such a database makes Payload ask an interactive question on start, which under pm2
+kills the app. This must print nothing (if it prints `1`, stop and get a developer):
+
+```bash
+psql -d "$NEW_DB" -Atc 'SELECT 1 FROM payload_migrations WHERE batch = -1'
+```
+
 **Old checkout only** (no CI/CD setup yet): `NEXT_PUBLIC_SERVER_URL` is baked into the build, so
 check it first. It must print the public URL:
 
@@ -387,7 +395,11 @@ cd /www/wwwroot/sargamela.elabins.com/app
 ```
 
 The script takes a database backup first, installs the build, restarts the site and rolls back
-by itself if the site does not answer. One-time setup, every option (`<sha>`, `--rollback`,
+by itself if the site does not answer. A failed migration is one such case: Payload stops the new
+release, the script prints `MIGRATION FAILED` with the error and the path of the backup it just
+took, and switches back to the previous release. Migrations of that deploy that ran before the
+failing one are **not** undone by that; if the old code cannot work with them, restore the backup
+(below). One-time setup, every option (`<sha>`, `--rollback`,
 `--list`, `--no-backup`, ...) and how to restore a backup are in
 [ci-cd-setup.md](ci-cd-setup.md). Migrations run when the new release starts (`prodMigrations`
 in `src/payload.config.ts`); you do not run `payload migrate` by hand.

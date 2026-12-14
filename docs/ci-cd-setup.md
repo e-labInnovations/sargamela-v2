@@ -91,7 +91,9 @@ chmod 600 app/shared/.env
 ```
 
 `MEDIA_DIR` tells the site where uploaded images live, outside the releases, so they survive
-every deploy. `DATABASE_URL` is read from this file, by the app and by the backup.
+every deploy. `DATABASE_URL` is read from this file, by the app and by the backup. It must be a
+plain `postgresql://user:password@host:port/database` URL with no `?schema=...` on the end:
+`pg_dump` rejects that parameter, so every deploy would stop at the backup.
 
 If the file does not end with a newline, the `echo` may glue `MEDIA_DIR` onto the last line.
 Check with `tail -n 3 app/shared/.env` (do not paste the output anywhere: it holds secrets) and
@@ -175,8 +177,10 @@ deploy waits for before it says the site is healthy.
 ## 10. First deploy
 
 Do this at a quiet time, after the go-live database steps (section 9) and with admin edits
-frozen. The site stays up until the deploy itself, and is down only for the few seconds between
-the old process being stopped and the new one answering. Before you run it:
+frozen. If you come straight from the go-live steps, the site is already stopped (step 5 of
+`docs/deploy.md`) and stays down until this deploy answers. If the go-live was done earlier and
+the old checkout is serving, the site stays up until the deploy itself, and is down only for the
+few seconds between the old process being stopped and the new one answering. Before you run it:
 
 1. **Final media sync** (safe to repeat):
 
@@ -193,6 +197,26 @@ the old process being stopped and the new one answering. Before you run it:
    going back. If `pm2 ls` showed a name other than `sargamela`, delete that one process
    yourself right before deploying (`pm2 delete <that name>`): the new app is always started
    under the name `sargamela` (from `ecosystem.config.cjs`). Never `pm2 delete all`.
+
+   **The site is down from that `pm2 delete` on**, through the download, the backup and the
+   unpack, and it stays down if any of those fail. So run `./deploy.sh` immediately after it.
+   If the deploy fails before the new release answers, either fix the cause and rerun, or bring
+   the old site back with section 11.
+
+   If the old site is still running anywhere (the aaPanel project, a pm2 app under another name
+   or another user's pm2), the deploy notices that port 3000 is still taken after it stopped
+   `sargamela`, starts nothing, prints `something else is still serving :3000` and exits with an
+   error. Stop that process and rerun.
+
+3. **Check the new database was never changed by `payload dev`.** A database that was (a "dev
+   push") makes Payload ask an interactive question on start, which under pm2 just kills the
+   app. This must print nothing:
+
+   ```bash
+   psql "<DATABASE_URL>" -Atc 'SELECT 1 FROM payload_migrations WHERE batch = -1'
+   ```
+
+   If it prints `1`, stop and get a developer: do not deploy onto that database.
 
 Then:
 
@@ -267,13 +291,22 @@ After a push to `main`, wait for the green check in the Actions tab, then run `.
 - **The backup fails** (`pg_dump` missing or older than the database, bad `DATABASE_URL`): nothing
   has changed, the script exits with an error. Fix the cause, or rerun with `--no-backup` if you
   accept deploying without a fresh dump.
-- **The new release does not answer** within about two minutes: the script switches back to the
-  previous release by itself, prints the last log lines and exits with an error.
-- **A migration fails**: the site may answer, but the script reports `a migration failed` and
-  exits with an error. It does **not** roll back on its own, because the database may already
-  be partly changed and the old code may not work with it. Read the message, fix the cause, then
-  `pm2 restart sargamela` and open `/api/health` to retry (migrations can be run again safely).
-  Get a developer if it is not obvious.
+- **Something else still holds port 3000** after the old `sargamela` was stopped (the aaPanel
+  project, a pm2 app under another name): the script starts nothing, puts the previous release
+  back, prints `something else is still serving :3000` and exits with an error. Stop that
+  process and rerun.
+- **The new release does not answer** within about two minutes, or pm2 shows it restarting
+  (crash loop): the script switches back to the previous release by itself, prints the last log
+  lines of the new release and exits with an error.
+- **A migration fails**: Payload stops the new release as soon as a migration throws, so it never
+  answers. The script prints `MIGRATION FAILED` in large letters with the error, switches back to
+  the previous release (the site stays up on the old code) and exits with an error. Migrations
+  that ran *before* the failing one in the same deploy stay applied: switching code back does not
+  undo them. The message names the backup taken just before the deploy; if the old code does not
+  work with the half-migrated database, restore that backup (see "Backups" below and "Roll back a
+  later deploy" in `docs/deploy.md`). Get a developer to fix the migration, then deploy again.
+- **Redeploying the release that is already live** (`./deploy.sh <live sha>`): it is restarted
+  as it is, not unpacked again, and `previous` keeps pointing at the release before it.
 
 ### Rolling back
 
@@ -323,10 +356,13 @@ are what this guide assumes:
 | Variable | Default |
 | --- | --- |
 | `DEPLOY_ROOT` | `/www/wwwroot/sargamela.elabins.com/app` |
-| `DEPLOY_APP` | `sargamela` (the pm2 app name) |
 | `DEPLOY_PORT` | `3000` (only used for the health check; the app itself listens on the port in `ecosystem.config.cjs`) |
 | `DEPLOY_HEALTH_PATH` | `/api/health` |
 | `DEPLOY_KEEP` | `5` (releases kept) |
 | `DEPLOY_REPO` | `e-labInnovations/sargamela-v2` |
 | `DEPLOY_RELEASE_TAG` | `deploy-latest` |
 | `DEPLOY_HOST` | unset = deploy on this machine. Leave it unset on the VPS. |
+
+There is also a `DEPLOY_APP` (pm2 app name), but leave it alone: `ecosystem.config.cjs` always
+starts the app as `sargamela`, so any other value makes the script look for an app that is never
+started.
