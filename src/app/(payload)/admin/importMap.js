@@ -28,6 +28,7 @@ import { GradeSelectField as GradeSelectField_e5ac3562a03fa55731feac14e8dbd97c }
 import { CloneEventButton as CloneEventButton_c29a9df290c4d86149f320a0076f9f28 } from '@/components/Admin/CloneEventButton'
 import { WatchTenantCollection as WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a } from '@payloadcms/plugin-multi-tenant/client'
 import { PointsSystemField as PointsSystemField_f859e1d54116cc8132ee6b61282c4169 } from '../../../fields/PointsSystemField/PointsSystemField'
+import { ThemePromptHelper as ThemePromptHelper_80552bd64e3e66848b7baa70c012a47a } from '@/components/Admin/ThemePromptHelper'
 import { FormatField as FormatField_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { LimitField as LimitField_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
 import { Page as Page_cdf7e044479f899a31f804427d568b36 } from '@payloadcms/plugin-import-export/rsc'
@@ -84,6 +85,7 @@ export const importMap = {
   "@/components/Admin/CloneEventButton#CloneEventButton": CloneEventButton_c29a9df290c4d86149f320a0076f9f28,
   "@payloadcms/plugin-multi-tenant/client#WatchTenantCollection": WatchTenantCollection_1d0591e3cf4f332c83a86da13a0de59a,
   "/fields/PointsSystemField/PointsSystemField#PointsSystemField": PointsSystemField_f859e1d54116cc8132ee6b61282c4169,
+  "@/components/Admin/ThemePromptHelper#ThemePromptHelper": ThemePromptHelper_80552bd64e3e66848b7baa70c012a47a,
   "@payloadcms/plugin-import-export/rsc#FormatField": FormatField_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/plugin-import-export/rsc#LimitField": LimitField_cdf7e044479f899a31f804427d568b36,
   "@payloadcms/plugin-import-export/rsc#Page": Page_cdf7e044479f899a31f804427d568b36,

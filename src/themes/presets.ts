@@ -1,9 +1,10 @@
 import { type ColorMode, isColorMode } from './colorMode'
+import { parsePastedTheme } from './pasted'
 import { type Hsl, type TokenSet, contrastRatio, formatHsl, parseHex, rgbToHsl } from './tokens'
 
 export const PRESET_IDS = ['classic', 'emerald', 'royal', 'sunset', 'ocean', 'maroon'] as const
 export type PresetId = (typeof PRESET_IDS)[number]
-export type ThemeId = PresetId | 'custom'
+export type ThemeId = PresetId | 'custom' | 'pasted'
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 const hsl = (h: number, s: number, l: number) => formatHsl({ h, s, l })
@@ -240,6 +241,7 @@ export const PRESETS: Record<PresetId, { label: string; light: TokenSet; dark: T
 export const THEME_OPTIONS: { label: string; value: ThemeId }[] = [
   ...PRESET_IDS.map((id) => ({ label: PRESETS[id].label, value: id as ThemeId })),
   { label: 'Custom colours', value: 'custom' },
+  { label: 'Pasted theme (AI)', value: 'pasted' },
 ]
 
 export type ThemeSettingsInput =
@@ -251,6 +253,7 @@ export type ThemeSettingsInput =
         lightBackground?: string | null
         darkBackground?: string | null
       } | null
+      pasted?: unknown
       defaultMode?: string | null
       allowVisitorToggle?: boolean | null
     }
@@ -282,6 +285,20 @@ export const resolveTheme = (input: ThemeSettingsInput): ResolvedTheme => {
       darkBg: validHex(c?.darkBackground, '#000000'),
     })
     return { id: 'custom', ...derived, defaultMode, allowVisitorToggle }
+  }
+
+  if (preset === 'pasted') {
+    // pasted.ts imports deriveTokens from here; the cycle is safe (only used at call time)
+    const parsed = parsePastedTheme(input?.pasted)
+    if (parsed.ok) {
+      return {
+        id: 'pasted',
+        light: parsed.theme.light,
+        dark: parsed.theme.dark,
+        defaultMode,
+        allowVisitorToggle,
+      }
+    }
   }
 
   const id: PresetId = (PRESET_IDS as readonly string[]).includes(preset ?? '')

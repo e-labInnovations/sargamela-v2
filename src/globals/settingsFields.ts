@@ -1,12 +1,24 @@
-import type { Field, TextFieldSingleValidation } from 'payload'
+import type { Field, JSONFieldValidation, TextFieldSingleValidation } from 'payload'
 
 import { COLOR_MODES } from '@/themes/colorMode'
+import { parsePastedTheme } from '@/themes/pasted'
 import { THEME_OPTIONS } from '@/themes/presets'
 import { parseHex } from '@/themes/tokens'
 
 const hexOrEmpty: TextFieldSingleValidation = (value) => {
   if (value == null || value === '') return true
   return parseHex(value) ? true : 'Enter a hex colour like #1a2b3c or #abc'
+}
+
+const validatePasted: JSONFieldValidation = (value, { siblingData }) => {
+  const empty = value == null || value === ''
+  if (empty) {
+    return (siblingData as { preset?: string } | undefined)?.preset === 'pasted'
+      ? 'Paste and apply an AI theme first, or choose another colour theme.'
+      : true
+  }
+  const r = parsePastedTheme(value)
+  return r.ok ? true : r.errors.join(' ')
 }
 
 const colorField = (name: string, label: string, description: string): Field => ({
@@ -524,6 +536,33 @@ export const settingsFields: Field[] = [
                     ],
                   },
                 ],
+              },
+              {
+                name: 'pasted',
+                type: 'json',
+                label: 'Pasted theme (stored)',
+                validate: validatePasted,
+                hooks: {
+                  beforeValidate: [
+                    ({ value }) => {
+                      if (value == null || value === '') return value
+                      const r = parsePastedTheme(value)
+                      return r.ok ? r.theme : value
+                    },
+                  ],
+                },
+                admin: {
+                  condition: (_, siblingData) => siblingData?.preset === 'pasted',
+                  description:
+                    'Validated colours of the pasted theme. Use the helper above to change it.',
+                },
+              },
+              {
+                name: 'themePromptHelper',
+                type: 'ui',
+                admin: {
+                  components: { Field: '@/components/Admin/ThemePromptHelper#ThemePromptHelper' },
+                },
               },
               {
                 name: 'defaultMode',

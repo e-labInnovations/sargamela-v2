@@ -1027,7 +1027,7 @@ export interface EventSetting {
     /**
      * Colour theme for the public site
      */
-    preset: 'classic' | 'emerald' | 'royal' | 'sunset' | 'ocean' | 'maroon' | 'custom';
+    preset: 'classic' | 'emerald' | 'royal' | 'sunset' | 'ocean' | 'maroon' | 'custom' | 'pasted';
     /**
      * Hex colours (#rrggbb or #rgb). Invalid or empty values fall back to Classic.
      */
@@ -1049,6 +1049,18 @@ export interface EventSetting {
        */
       darkBackground?: string | null;
     };
+    /**
+     * Validated colours of the pasted theme. Use the helper above to change it.
+     */
+    pasted?:
+      | {
+          [k: string]: unknown;
+        }
+      | unknown[]
+      | string
+      | number
+      | boolean
+      | null;
     /**
      * Colour mode for visitors who have not chosen one
      */
@@ -1902,6 +1914,7 @@ export interface EventSettingsSelect<T extends boolean = true> {
               lightBackground?: T;
               darkBackground?: T;
             };
+        pasted?: T;
         defaultMode?: T;
         allowVisitorToggle?: T;
       };
