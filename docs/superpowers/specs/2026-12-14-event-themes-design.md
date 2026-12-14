@@ -37,3 +37,15 @@ Each event's public site gets its own look: pick one of several ready-made theme
 
 ## Left to the builder
 Exact HSL values per preset (within contrast rules), toggle icon placement, the medal/status token names.
+
+## Addendum (2026-12-14): AI-made themes — copy prompt, paste response, preview
+Owner: "add style prompt copy and llm response paste option. Like if i need a brand new style, i need to copy the prompt and send to chatGPT or similar llm and past it's reponse and preview the style".
+- New theme option `pasted` ("Pasted theme (AI)") alongside the presets and `custom` (call: name).
+- Appearance tab gets a helper panel (call: admin UI field):
+  1. optional text box "Describe the style you want" (e.g. "green and gold, Kerala festival, calm");
+  2. **Copy prompt** button: copies a ready prompt that tells the LLM the exact JSON shape (all theme tokens, light and dark, hex colours), what each token is for, and the contrast rules, and to reply with JSON only. Includes the fest name (call);
+  3. **Paste response** box; **Preview** shows errors (bad JSON, unknown/missing tokens, bad colours) and auto-fixes (text colours adjusted to reach contrast), then a side-by-side light and dark mock of the site (header, cards, scoreboard rows with gold/silver/bronze, buttons, muted text);
+  4. **Use this theme** writes the parsed theme into the event's settings and selects `pasted`; saving the document stores it.
+- Parsing tolerates code fences and text around the JSON, hex (`#rgb`/`#rrggbb`) or HSL triplets; missing tokens are derived from the pasted primary/background (call). Stored and rendered values are validated HSL triplets only, so pasted text never reaches the page's CSS raw.
+- Readability rule is the same as presets: contrast is enforced on render, not just in preview.
+- Migration regenerated again (new enum value, new JSON column).
