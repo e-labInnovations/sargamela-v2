@@ -16,13 +16,35 @@
  */
 // pm2 reads this file as CommonJS, so ESM imports are not an option.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const fs = require('fs')
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const path = require('path')
+
+/**
+ * Which `node` runs the app. pm2 otherwise uses the Node it runs on itself, which on the VPS
+ * is the server-wide default and may be a version Payload does not support. Set it per app
+ * (other pm2 apps keep the default) with `SARGAMELA_NODE`, or with the absolute path to a
+ * node binary in `shared/node-bin`. Neither set: pm2's own Node.
+ */
+function nodeInterpreter() {
+  if (process.env.SARGAMELA_NODE) return process.env.SARGAMELA_NODE.trim()
+  try {
+    const fromFile = fs.readFileSync(path.join(__dirname, '../../shared/node-bin'), 'utf8').trim()
+    if (fromFile) return fromFile
+  } catch {
+    // no shared/node-bin: use pm2's own Node
+  }
+  return undefined
+}
+
+const interpreter = nodeInterpreter()
 
 module.exports = {
   apps: [
     {
       name: 'sargamela',
       cwd: __dirname,
+      ...(interpreter ? { interpreter } : {}),
       // Next's standalone entrypoint. It sets NODE_ENV=production itself,
       // chdir()s to its own directory, and loads `.env` from there, which is
       // why deploy.sh symlinks shared/.env into every release.

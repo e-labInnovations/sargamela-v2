@@ -45,11 +45,16 @@ psql --version
 
 - **`uname -m`** must be `x86_64`: the build is made for that. Anything else: stop and ask a
   developer.
-- **`node`**: the app is started by pm2 with whichever `node` is on `PATH` in the shell where you
-  run `./deploy.sh`. In the aaPanel terminal that is the Node version chosen in aaPanel's Node
-  version manager (App Store -> Node.js version manager -> set the command-line version to 24.x).
-  If you use nvm: `nvm install 24.24.0 && nvm use 24.24.0`. Open a fresh terminal and run
-  `node --version` again to be sure.
+- **`node`**: Payload supports Node `^22.23.5 || ^24.22.3 || >=26.13.1` (odd versions such as 25
+  are not supported). pm2 starts the app with the Node pm2 itself runs on, unless
+  `shared/node-bin` (section 3) names another one. That way only this app uses Node 24 and the
+  other pm2 apps keep the server's default. With nvm, install 24 without changing the default:
+
+  ```bash
+  nvm install 24.24.0
+  nvm alias default <the version that was default before>   # e.g. 25.2.1
+  ~/.nvm/versions/node/v24.24.0/bin/node --version          # v24.24.0
+  ```
 - **`pg_dump`** is used for the backup before every deploy. Its major version must be the same
   as, or newer than, the database server's. Compare with the server's version:
 
@@ -64,7 +69,12 @@ psql --version
 
 ```bash
 mkdir -p /www/wwwroot/sargamela.elabins.com/app/{releases,shared/{media,logs,backups}}
+echo /root/.nvm/versions/node/v24.24.0/bin/node > /www/wwwroot/sargamela.elabins.com/app/shared/node-bin
 ```
+
+`shared/node-bin` holds the absolute path of the `node` that runs the app (see section 2). Leave
+it out only if pm2 itself already runs on a supported Node. Check after the first deploy with
+`pm2 describe sargamela | grep -i "interpreter\|node.js version"`.
 
 The layout is:
 
@@ -78,6 +88,7 @@ app/
     media/             uploaded images (MEDIA_DIR)
     logs/              pm2-out.log and pm2-error.log
     backups/           database dumps (newest 10 kept)
+    node-bin           path of the node binary that runs the app (optional)
     previous           name of the release --rollback goes to
 ```
 
