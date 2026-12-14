@@ -1023,6 +1023,41 @@ export interface EventSetting {
         id?: string | null;
       }[]
     | null;
+  theme: {
+    /**
+     * Colour theme for the public site
+     */
+    preset: 'classic' | 'emerald' | 'royal' | 'sunset' | 'ocean' | 'maroon' | 'custom';
+    /**
+     * Hex colours (#rrggbb or #rgb). Invalid or empty values fall back to Classic.
+     */
+    custom?: {
+      /**
+       * Buttons and highlights
+       */
+      primary?: string | null;
+      /**
+       * Secondary highlights
+       */
+      accent?: string | null;
+      /**
+       * Page background in light mode
+       */
+      lightBackground?: string | null;
+      /**
+       * Page background in dark mode
+       */
+      darkBackground?: string | null;
+    };
+    /**
+     * Colour mode for visitors who have not chosen one
+     */
+    defaultMode: 'system' | 'light' | 'dark';
+    /**
+     * Let visitors switch between light and dark mode
+     */
+    allowVisitorToggle?: boolean | null;
+  };
   /**
    * Downloadable program schedules (PDF, etc.)
    */
@@ -1854,6 +1889,21 @@ export interface EventSettingsSelect<T extends boolean = true> {
         platform?: T;
         url?: T;
         id?: T;
+      };
+  theme?:
+    | T
+    | {
+        preset?: T;
+        custom?:
+          | T
+          | {
+              primary?: T;
+              accent?: T;
+              lightBackground?: T;
+              darkBackground?: T;
+            };
+        defaultMode?: T;
+        allowVisitorToggle?: T;
       };
   programFiles?:
     | T

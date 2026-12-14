@@ -1,4 +1,21 @@
-import type { Field } from 'payload'
+import type { Field, TextFieldSingleValidation } from 'payload'
+
+import { COLOR_MODES } from '@/themes/colorMode'
+import { THEME_OPTIONS } from '@/themes/presets'
+import { parseHex } from '@/themes/tokens'
+
+const hexOrEmpty: TextFieldSingleValidation = (value) => {
+  if (value == null || value === '') return true
+  return parseHex(value) ? true : 'Enter a hex colour like #1a2b3c or #abc'
+}
+
+const colorField = (name: string, label: string, description: string): Field => ({
+  name,
+  type: 'text',
+  label,
+  validate: hexOrEmpty,
+  admin: { description, width: '50%' },
+})
 
 /**
  * Fest settings fields, used by the per-event `eventSettings` collection.
@@ -58,8 +75,7 @@ export const settingsFields: Field[] = [
                         required: true,
                         defaultValue: 'മദ്രസ',
                         admin: {
-                          description:
-                            'Singular form in Malayalam (e.g., "മദ്രസ", "മണ്ഡലം", "ജില്ല")',
+                          description: 'Singular form in Malayalam (e.g., "മദ്രസ", "മണ്ഡലം", "ജില്ല")',
                           width: '50%',
                         },
                       },
@@ -454,6 +470,74 @@ export const settingsFields: Field[] = [
                 name: 'url',
                 type: 'text',
                 required: true,
+              },
+            ],
+          },
+        ],
+      },
+      {
+        label: 'Appearance',
+        fields: [
+          {
+            name: 'theme',
+            type: 'group',
+            label: false,
+            fields: [
+              {
+                name: 'preset',
+                type: 'select',
+                defaultValue: 'classic',
+                required: true,
+                options: THEME_OPTIONS.map((o) => ({ label: o.label, value: o.value })),
+                admin: { description: 'Colour theme for the public site' },
+              },
+              {
+                name: 'custom',
+                type: 'group',
+                label: 'Custom colours',
+                admin: {
+                  condition: (_, siblingData) => siblingData?.preset === 'custom',
+                  description:
+                    'Hex colours (#rrggbb or #rgb). Invalid or empty values fall back to Classic.',
+                },
+                fields: [
+                  {
+                    type: 'row',
+                    fields: [
+                      colorField('primary', 'Primary', 'Buttons and highlights'),
+                      colorField('accent', 'Accent', 'Secondary highlights'),
+                    ],
+                  },
+                  {
+                    type: 'row',
+                    fields: [
+                      colorField(
+                        'lightBackground',
+                        'Light background',
+                        'Page background in light mode',
+                      ),
+                      colorField(
+                        'darkBackground',
+                        'Dark background',
+                        'Page background in dark mode',
+                      ),
+                    ],
+                  },
+                ],
+              },
+              {
+                name: 'defaultMode',
+                type: 'select',
+                defaultValue: 'light',
+                required: true,
+                options: COLOR_MODES.map((o) => ({ label: o.label, value: o.value })),
+                admin: { description: 'Colour mode for visitors who have not chosen one' },
+              },
+              {
+                name: 'allowVisitorToggle',
+                type: 'checkbox',
+                defaultValue: true,
+                admin: { description: 'Let visitors switch between light and dark mode' },
               },
             ],
           },

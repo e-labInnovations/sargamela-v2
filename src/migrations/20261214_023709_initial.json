@@ -5326,6 +5326,53 @@
           "primaryKey": false,
           "notNull": false
         },
+        "theme_preset": {
+          "name": "theme_preset",
+          "type": "enum_event_settings_theme_preset",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'classic'"
+        },
+        "theme_custom_primary": {
+          "name": "theme_custom_primary",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "theme_custom_accent": {
+          "name": "theme_custom_accent",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "theme_custom_light_background": {
+          "name": "theme_custom_light_background",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "theme_custom_dark_background": {
+          "name": "theme_custom_dark_background",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "theme_default_mode": {
+          "name": "theme_default_mode",
+          "type": "enum_event_settings_theme_default_mode",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'light'"
+        },
+        "theme_allow_visitor_toggle": {
+          "name": "theme_allow_visitor_toggle",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": true
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -10009,6 +10056,28 @@
         "completed"
       ]
     },
+    "public.enum_event_settings_theme_preset": {
+      "name": "enum_event_settings_theme_preset",
+      "schema": "public",
+      "values": [
+        "classic",
+        "emerald",
+        "royal",
+        "sunset",
+        "ocean",
+        "maroon",
+        "custom"
+      ]
+    },
+    "public.enum_event_settings_theme_default_mode": {
+      "name": "enum_event_settings_theme_default_mode",
+      "schema": "public",
+      "values": [
+        "system",
+        "light",
+        "dark"
+      ]
+    },
     "public.enum_event_seo_robots": {
       "name": "enum_event_seo_robots",
       "schema": "public",
@@ -10132,6 +10201,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "c4f29792-2042-4bd6-8936-ee9f797c78bd",
+  "id": "219e8f3f-f775-45cb-9db7-e95f78b26193",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

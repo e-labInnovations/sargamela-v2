@@ -84,4 +84,38 @@ describe('event settings/seo readers', () => {
     )
     await expect(getEventSeo(payload, event.id)).rejects.toBeInstanceOf(EventSeoMissingError)
   })
+
+  it('defaults appearance settings for a new event', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('theme-def') })
+    createdEventIds.push(event.id)
+    const doc = await payload.create({
+      collection: 'eventSettings',
+      data: settingsData('Theme Fest', event.id),
+    })
+    expect(doc.theme?.preset).toBe('classic')
+    expect(doc.theme?.defaultMode).toBe('light')
+    expect(doc.theme?.allowVisitorToggle).toBe(true)
+  })
+
+  it('rejects an invalid custom hex and accepts valid or empty ones', async () => {
+    const event = await createTestEvent(payload, { slug: uniqueSlug('theme-hex') })
+    createdEventIds.push(event.id)
+    const doc = await payload.create({
+      collection: 'eventSettings',
+      data: settingsData('Hex Fest', event.id),
+    })
+    await expect(
+      payload.update({
+        collection: 'eventSettings',
+        id: doc.id,
+        data: { theme: { preset: 'custom', custom: { primary: 'zzz' } } },
+      }),
+    ).rejects.toThrow()
+    const ok = await payload.update({
+      collection: 'eventSettings',
+      id: doc.id,
+      data: { theme: { preset: 'custom', custom: { primary: '#ABC', accent: '' } } },
+    })
+    expect(ok.theme?.custom?.primary).toBe('#ABC')
+  })
 })

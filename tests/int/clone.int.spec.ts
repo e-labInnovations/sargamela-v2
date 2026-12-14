@@ -75,6 +75,7 @@ const seedSource = async (prefix: string, { isActive = false } = {}) => {
     data: {
       tenant: event.id,
       festName: `Fest of ${prefix}`,
+      theme: { preset: 'custom', custom: { primary: '#112233' }, defaultMode: 'dark' },
       gradeSystem: [{ key: 'a', grade: 'A', groupPoints: 3, individualPoints: 3 }],
     } as never,
   })
@@ -168,6 +169,9 @@ describe('clone event', () => {
     const settings = await payload.find({ collection: 'eventSettings', where, depth: 0 })
     expect(settings.docs[0]?.festName).toBe('Fest of clone-src')
     expect(settings.docs[0]?.gradeSystem?.[0]?.key).toBe('a')
+    expect(settings.docs[0]?.theme?.preset).toBe('custom')
+    expect(settings.docs[0]?.theme?.custom?.primary).toBe('#112233')
+    expect(settings.docs[0]?.theme?.defaultMode).toBe('dark')
     const seo = await payload.find({ collection: 'eventSeo', where, depth: 0 })
     expect(seo.docs[0]?.siteName).toBe('Seo of clone-src')
     expect(seo.docs[0]?.ogImage).toBe(mediaIds[mediaIds.length - 1])
