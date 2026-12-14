@@ -1,5 +1,7 @@
 // Any setup scripts you might need go here
 
+import { beforeAll } from 'vitest'
+
 // Load .env files
 import 'dotenv/config'
 
@@ -15,3 +17,13 @@ if (PROTECTED_DATABASES.includes(dbName)) {
     `Refusing to run int tests against protected database "${dbName}". Set TEST_DATABASE_URL to a dedicated test database.`,
   )
 }
+
+// Every spec file starts with a permanent baseline super admin (see ensureBaselineSuperAdmin).
+beforeAll(async () => {
+  const [{ getPayload }, { default: config }, { ensureBaselineSuperAdmin }] = await Promise.all([
+    import('payload'),
+    import('@/payload.config'),
+    import('./tests/int/helpers/users'),
+  ])
+  await ensureBaselineSuperAdmin(await getPayload({ config: await config }))
+})

@@ -255,8 +255,6 @@ describe('fest endpoint handlers', () => {
     await payload.create({ collection: 'eventSettings', data: pointsSettings('R', shown.id, 5, 1) })
     await seedEventData(payload, shown.id, { participants: ['Shown'], categories: [], items: [] })
     const email = `${uniqueSlug('ea')}@example.test`
-    // Created first: the very first user on an empty collection is forced to super admin.
-    const shield = await createTestUser(payload, { role: 'super-admin' })
     const user = await createTestUser(payload, { role: 'event-admin', events: [mine.id], email })
     try {
       const { token } = await payload.login({
@@ -273,9 +271,11 @@ describe('fest endpoint handlers', () => {
         expect(await body(admin)).toEqual(await body(anon))
       }
     } finally {
-      await deleteTestUser(payload, user.id)
-      await deleteTestUser(payload, shield.id).catch(() => undefined)
-      await payload.update({ collection: 'events', id: shown.id, data: { isActive: false } })
+      try {
+        await deleteTestUser(payload, user.id)
+      } finally {
+        await payload.update({ collection: 'events', id: shown.id, data: { isActive: false } })
+      }
     }
   })
 
@@ -295,7 +295,6 @@ describe('fest endpoint handlers', () => {
       } as never,
     })
     const email = `${uniqueSlug('ea')}@example.test`
-    const shield = await createTestUser(payload, { role: 'super-admin' })
     const user = await createTestUser(payload, { role: 'event-admin', events: [], email })
     try {
       const { token } = await payload.login({
@@ -318,9 +317,11 @@ describe('fest endpoint handlers', () => {
       })
       expect(result.docs[0]?.slug).toBe(pageSlug)
     } finally {
-      await deleteTestUser(payload, user.id)
-      await deleteTestUser(payload, shield.id).catch(() => undefined)
-      await payload.update({ collection: 'events', id: shown.id, data: { isActive: false } })
+      try {
+        await deleteTestUser(payload, user.id)
+      } finally {
+        await payload.update({ collection: 'events', id: shown.id, data: { isActive: false } })
+      }
     }
   })
 })

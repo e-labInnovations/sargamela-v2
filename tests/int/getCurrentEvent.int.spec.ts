@@ -128,7 +128,6 @@ describe('getCurrentEvent', () => {
     const b = await createTestEvent(payload, { slug: uniqueSlug('prev-other') })
     createdEventIds.push(b.id)
     const email = `${uniqueSlug('ea')}@example.test`
-    // Created first: the very first user on an empty collection is forced to super admin.
     const superUser = await createTestUser(payload, { role: 'super-admin' })
     const user = await createTestUser(payload, { role: 'event-admin', events: [a.id], email })
     try {
@@ -163,8 +162,7 @@ describe('getCurrentEvent', () => {
       expect(any.event?.id).toBe(b.id)
     } finally {
       await deleteTestUser(payload, user.id)
-      // The guard refuses deleting the last super admin; leaving one behind is fine.
-      await deleteTestUser(payload, superUser.id).catch(() => undefined)
+      await deleteTestUser(payload, superUser.id)
     }
   })
 })
