@@ -1,261 +1,165 @@
-# Payload Website Template
+<div align="center">
+
+<img src="public/logo.png" alt="Sargamela" width="120" />
+
+# Sargamela
+
+**Results, scoreboards and a big-screen live display for madrasa arts fests.**
 
 [![build](https://github.com/e-labInnovations/sargamela-v2/actions/workflows/build.yml/badge.svg)](https://github.com/e-labInnovations/sargamela-v2/actions/workflows/build.yml)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE.md)
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+![Payload 3](https://img.shields.io/badge/Payload-3-black)
+![Postgres](https://img.shields.io/badge/Postgres-18-336791)
 
-> **Sargamela deploys:** see [docs/deploy.md](docs/deploy.md): the one-time go-live of the
-> multi-event version (new database, `payload migrate`, then
-> `scripts/import-legacy.ts` and `scripts/verify-import.ts`), deploys with `./deploy.sh` (setup in [docs/ci-cd-setup.md](docs/ci-cd-setup.md)), rollback, and the
-> subdomain / nginx / TLS setup. Never run `pnpm dev` against a real database.
+[Live site](https://sargamela.elabins.com) · [Deploy guide](docs/ci-cd-setup.md) · [Themes](docs/themes.md) · [License](#license)
 
-This is the official [Payload Website Template](https://github.com/payloadcms/payload/blob/main/templates/website). Use it to power websites, blogs, or portfolios from small to enterprise. This repo includes a fully-working backend, enterprise-grade admin panel, and a beautifully designed, production-ready website.
+</div>
 
-This template is right for you if you are working on:
+Sargamela runs the results side of a Madrasa Sargamela (madrasa arts fest). Organisers enter
+results and grades in an admin panel. Visitors follow the scoreboard on their phones, and a
+TV or monitor in the hall shows a rotating live screen that announces each new result.
 
-- A personal or enterprise-grade website, blog, or portfolio
-- A content publishing platform with a fully featured publication workflow
-- Exploring the capabilities of Payload
+Each yearly fest is its own **event**. A new year starts as a copy of last year, and old years stay
+exactly as they finished.
 
-Core features:
+![Home page, light theme](docs/screenshots/home-light.jpg)
 
-- [Pre-configured Payload Config](#how-it-works)
-- [Authentication](#users-authentication)
-- [Access Control](#access-control)
-- [Layout Builder](#layout-builder)
-- [Draft Preview](#draft-preview)
-- [Live Preview](#live-preview)
-- [On-demand Revalidation](#on-demand-revalidation)
-- [SEO](#seo)
-- [Search](#search)
-- [Redirects](#redirects)
-- [Jobs and Scheduled Publishing](#jobs-and-scheduled-publish)
-- [Website](#website)
+## Features
 
-## Quick Start
+**Public site**
+- Live scoreboard, top-3 leaders, flash news and a ticker, refreshed automatically
+- Per-category results table, with first places highlighted
+- Malayalam and English labels, built for phones first
+- Light and dark mode, with colours from the event's theme
 
-To spin up this example locally, follow these steps:
+**Live screen (`/live`)** for a big monitor in the hall
+- Rotating slides: intro, flash news, leaderboard, results grid, ad
+- Full-screen "Result announced" card when an item gets its winner
+- Results grid split into pages that can be read from across the room
+- Slide order, timing and page size set per event in the admin
 
-### Clone
+**Admin**
+- Several events (yearly fests) in one install; old events can be locked
+- "New event" copies an event's settings, theme, categories, madrasas and items, with results left empty
+- Switch which event the site shows from the dashboard
+- Super admins manage everything; event admins manage only the events they're given
+- Six ready-made themes, custom colours, or a theme generated with ChatGPT or another AI (paste
+  its reply, check the preview, save)
+- Grades and points systems, CSV import/export, SEO per event, subdomains per event
 
-If you have not done so already, you need to have standalone copy of this repo on your machine. If you've already cloned this repo, skip to [Development](#development).
+## Screenshots
 
-Use the `create-payload-app` CLI to clone this template directly to your machine:
+| Live screen: leaderboard | Live screen: result announced |
+| --- | --- |
+| ![Live leaderboard](docs/screenshots/live-scoreboard.jpg) | ![Result announced](docs/screenshots/live-announcement.jpg) |
+
+| Live screen: results grid | Live screen: intro (royal theme) |
+| --- | --- |
+| ![Live results grid](docs/screenshots/live-results.png) | ![Live intro](docs/screenshots/live-intro.jpg) |
+
+| Dark mode (emerald theme) | Results table |
+| --- | --- |
+| ![Home, dark](docs/screenshots/home-dark.png) | ![Results table](docs/screenshots/details-dark.png) |
+
+| Admin dashboard | Theme from an AI reply |
+| --- | --- |
+| ![Admin dashboard](docs/screenshots/admin-dashboard.png) | ![AI theme preview](docs/screenshots/admin-ai-theme.png) |
+
+<p align="center">
+  <img src="docs/screenshots/mobile-scores.png" alt="Scoreboard on a phone" width="300" />
+</p>
+
+All screenshots use made-up sample data.
+
+## Tech stack
+
+- [Next.js 16](https://nextjs.org) and React 19
+- [Payload CMS 3](https://payloadcms.com) with Postgres and the multi-tenant plugin (one tenant per event)
+- Tailwind CSS 4, TanStack Query
+- Vitest integration tests, Playwright end-to-end tests
+- GitHub Actions builds; a small `deploy.sh` installs builds on a VPS under pm2
+
+## Running it locally
+
+You need Node 24 (see `.nvmrc`), pnpm 10 and a Postgres database.
 
 ```bash
-pnpx create-payload-app my-project -t website
+git clone https://github.com/e-labInnovations/sargamela-v2.git
+cd sargamela-v2
+cp .env.example .env          # set DATABASE_URL and PAYLOAD_SECRET
+pnpm install
+pnpm dev
 ```
 
-### Development
+Open http://localhost:3000/admin and create the first user; the first account becomes a super
+admin. Then create an event from the dashboard.
 
-1. First [clone the repo](#clone) if you have not done so already
-1. `cd my-project && cp .env.example .env` to copy the example environment variables
-1. `pnpm install && pnpm dev` to install dependencies and start the dev server
-1. open `http://localhost:3000` to open the app in your browser
-
-That's it! Changes made in `./src` will be reflected in your app. Follow the on-screen instructions to login and create your first admin user. Then see [Deploying](#deploying) when you're ready to go live.
-
-## How it works
-
-The Payload config is tailored specifically to the needs of most websites. It is pre-configured in the following ways:
-
-### Collections
-
-See the [Collections](https://payloadcms.com/docs/configuration/collections) docs for details on how to extend this functionality.
-
-- #### Users (Authentication)
-
-  Users are auth-enabled collections that have access to the admin panel and unpublished content. See [Access Control](#access-control) for more details.
-
-  For additional help, see the official [Auth Example](https://github.com/payloadcms/payload/tree/main/examples/auth) or the [Authentication](https://payloadcms.com/docs/authentication/overview#authentication-overview) docs.
-
-- #### Posts
-
-  Posts are used to generate blog posts, news articles, or any other type of content that is published over time. All posts are layout builder enabled so you can generate unique layouts for each post using layout-building blocks, see [Layout Builder](#layout-builder) for more details. Posts are also draft-enabled so you can preview them before publishing them to your website, see [Draft Preview](#draft-preview) for more details.
-
-- #### Pages
-
-  All pages are layout builder enabled so you can generate unique layouts for each page using layout-building blocks, see [Layout Builder](#layout-builder) for more details. Pages are also draft-enabled so you can preview them before publishing them to your website, see [Draft Preview](#draft-preview) for more details.
-
-- #### Media
-
-  This is the uploads enabled collection used by pages, posts, and projects to contain media like images, videos, downloads, and other assets. It features pre-configured sizes, focal point and manual resizing to help you manage your pictures.
-
-- #### Categories
-
-  A taxonomy used to group posts together. Categories can be nested inside of one another, for example "News > Technology". See the official [Payload Nested Docs Plugin](https://payloadcms.com/docs/plugins/nested-docs) for more details.
-
-### Globals
-
-See the [Globals](https://payloadcms.com/docs/configuration/globals) docs for details on how to extend this functionality.
-
-- `Header`
-
-  The data required by the header on your front-end like nav links.
-
-- `Footer`
-
-  Same as above but for the footer of your site.
-
-## Access control
-
-Basic access control is setup to limit access to various content based based on publishing status.
-
-- `users`: Users can access the admin panel and create or edit content.
-- `posts`: Everyone can access published posts, but only users can create, update, or delete them.
-- `pages`: Everyone can access published pages, but only users can create, update, or delete them.
-
-For more details on how to extend this functionality, see the [Payload Access Control](https://payloadcms.com/docs/access-control/overview#access-control) docs.
-
-### Roles
-
-- **super-admin**: manages everything, including users, events and shared collections (media, forms, redirects).
-- **event-admin** (default for new users): sees and edits only the events assigned to their user (**Assign Event**), never the other events.
-- Only super admins change a user's role or events. The first user of an empty database becomes a super admin; the legacy import makes every imported user a super admin.
-
-## Layout Builder
-
-Create unique page layouts for any type of content using a powerful layout builder. This template comes pre-configured with the following layout building blocks:
-
-- Hero
-- Content
-- Media
-- Call To Action
-- Archive
-
-Each block is fully designed and built into the front-end website that comes with this template. See [Website](#website) for more details.
-
-## Lexical editor
-
-A deep editorial experience that allows complete freedom to focus just on writing content without breaking out of the flow with support for Payload blocks, media, links and other features provided out of the box. See [Lexical](https://payloadcms.com/docs/rich-text/overview) docs.
-
-## Draft Preview
-
-All posts and pages are draft-enabled so you can preview them before publishing them to your website. To do this, these collections use [Versions](https://payloadcms.com/docs/configuration/collections#versions) with `drafts` set to `true`. This means that when you create a new post, project, or page, it will be saved as a draft and will not be visible on your website until you publish it. This also means that you can preview your draft before publishing it to your website. To do this, we automatically format a custom URL which redirects to your front-end to securely fetch the draft version of your content.
-
-Since the front-end of this template is statically generated, this also means that pages, posts, and projects will need to be regenerated as changes are made to published documents. To do this, we use an `afterChange` hook to regenerate the front-end when a document has changed and its `_status` is `published`.
-
-For more details on how to extend this functionality, see the official [Draft Preview Example](https://github.com/payloadcms/payload/tree/examples/draft-preview).
-
-## Live preview
-
-In addition to draft previews you can also enable live preview to view your end resulting page as you're editing content with full support for SSR rendering. See [Live preview docs](https://payloadcms.com/docs/live-preview/overview) for more details.
-
-## On-demand Revalidation
-
-We've added hooks to collections and globals so that all of your pages, posts, footer, or header changes will automatically be updated in the frontend via on-demand revalidation supported by Nextjs.
-
-> Note: if an image has been changed, for example it's been cropped, you will need to republish the page it's used on in order to be able to revalidate the Nextjs image cache.
-
-## SEO
-
-This template comes pre-configured with the official [Payload SEO Plugin](https://payloadcms.com/docs/plugins/seo) for complete SEO control from the admin panel. All SEO data is fully integrated into the front-end website that comes with this template. See [Website](#website) for more details.
-
-## Search
-
-This template also pre-configured with the official [Payload Search Plugin](https://payloadcms.com/docs/plugins/search) to showcase how SSR search features can easily be implemented into Next.js with Payload. See [Website](#website) for more details.
-
-## Redirects
-
-If you are migrating an existing site or moving content to a new URL, you can use the `redirects` collection to create a proper redirect from old URLs to new ones. This will ensure that proper request status codes are returned to search engines and that your users are not left with a broken link. This template comes pre-configured with the official [Payload Redirects Plugin](https://payloadcms.com/docs/plugins/redirects) for complete redirect control from the admin panel. All redirects are fully integrated into the front-end website that comes with this template. See [Website](#website) for more details.
-
-## Jobs and Scheduled Publish
-
-We have configured [Scheduled Publish](https://payloadcms.com/docs/versions/drafts#scheduled-publish) which uses the [jobs queue](https://payloadcms.com/docs/jobs-queue/jobs) in order to publish or unpublish your content on a scheduled time. The tasks are run on a cron schedule and can also be run as a separate instance if needed.
-
-> Note: When deployed on Vercel, depending on the plan tier, you may be limited to daily cron only.
-
-## Website
-
-This template includes a beautifully designed, production-ready front-end built with the [Next.js App Router](https://nextjs.org), served right alongside your Payload app in a instance. This makes it so that you can deploy both your backend and website where you need it.
-
-Core features:
-
-- [Next.js App Router](https://nextjs.org)
-- [TypeScript](https://www.typescriptlang.org)
-- [React Hook Form](https://react-hook-form.com)
-- [Payload Admin Bar](https://github.com/payloadcms/payload/tree/main/packages/admin-bar)
-- [TailwindCSS styling](https://tailwindcss.com/)
-- [shadcn/ui components](https://ui.shadcn.com/)
-- User Accounts and Authentication
-- Fully featured blog
-- Publication workflow
-- Dark mode
-- Pre-made layout building blocks
-- SEO
-- Search
-- Redirects
-- Live preview
-
-### Cache
-
-Although Next.js includes a robust set of caching strategies out of the box, Payload Cloud proxies and caches all files through Cloudflare using the [Official Cloud Plugin](https://www.npmjs.com/package/@payloadcms/payload-cloud). This means that Next.js caching is not needed and is disabled by default. If you are hosting your app outside of Payload Cloud, you can easily reenable the Next.js caching mechanisms by removing the `no-store` directive from all fetch requests in `./src/app/_api` and then removing all instances of `export const dynamic = 'force-dynamic'` from pages files, such as `./src/app/(pages)/[slug]/page.tsx`. For more details, see the official [Next.js Caching Docs](https://nextjs.org/docs/app/building-your-application/caching).
-
-## Development
-
-To spin up this example locally, follow the [Quick Start](#quick-start). To get started with data, clone an existing event (see [Events](#events)); for go-live, follow `docs/deploy.md`.
-
-### Working with Postgres
-
-Postgres and other SQL-based databases follow a strict schema for managing your data. In comparison to our MongoDB adapter, this means that there's a few extra steps to working with Postgres.
-
-Note that often times when making big schema changes you can run the risk of losing data if you're not manually migrating it.
-
-#### Local development
-
-Ideally we recommend running a local copy of your database so that schema updates are as fast as possible. By default the Postgres adapter has `push: true` for development environments. This will let you add, modify and remove fields and collections without needing to run any data migrations.
-
-If your database is pointed to production you will want to set `push: false` otherwise you will risk losing data or having your migrations out of sync.
-
-#### Migrations
-
-[Migrations](https://payloadcms.com/docs/database/migrations) are essentially SQL code versions that keeps track of your schema. When deploy with Postgres you will need to make sure you create and then run your migrations.
-
-Locally create a migration
+To fill a local database with three sample events (madrasas, categories, items and results):
 
 ```bash
-pnpm payload migrate:create
+pnpm payload run scripts/seed-sample-events.ts
 ```
 
-This creates the migration files you will need to push alongside with your new configuration.
+The script refuses to run against anything but a database on `localhost`.
 
-On the server after building and before running `pnpm start` you will want to run your migrations
+### Database changes
+
+Development uses Payload's schema push. Anything that reaches production goes through a migration:
 
 ```bash
-pnpm payload migrate
+pnpm payload migrate:create <name>   # after changing a collection or field
+pnpm payload migrate                 # applies pending migrations
 ```
 
-This command will check for any migrations that have not yet been run and try to run them and it will keep a record of migrations that have been run in the database.
+Never run `pnpm dev` against a production database: schema push can drop columns.
 
-### Docker
+### Tests
 
-Alternatively, you can use [Docker](https://www.docker.com) to spin up this template locally. To do so, follow these steps:
+```bash
+pnpm test:int    # integration tests
+pnpm test:e2e    # Playwright
+pnpm lint
+```
 
-1. Follow [steps 1 and 2 from above](#development), the docker-compose file will automatically use the `.env` file in your project root
-1. Next run `docker-compose up`
-1. Follow [steps 4 and 5 from above](#development) to login and create your first admin user
-
-That's it! The Docker instance will help you get up and running quickly while also standardizing the development environment across your teams.
-
-### Events
-
-Each yearly fest is an event (tenant). To start a new year, open an event in the admin panel and use the clone action; it copies settings, SEO, categories, participants, items and pages into a new inactive event. There is no seed script. Go-live (new database, `initial` migration, one-time legacy import) is described in `docs/deploy.md`.
-
-## Themes
-
-Each event picks its own colours in **Event Settings > Appearance**: one of six presets (Classic red & gold, Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold), custom colours from four hex values, or a pasted theme made with an AI assistant (Pasted theme (AI)). Every theme has a light and a dark mode; the event sets the default mode and whether visitors get a sun/moon switch. The public site is themed; the big-screen `/live` display and the admin panel are not. Details: [docs/themes.md](docs/themes.md).
+Integration tests use their own database, `postgresql://postgres:password@127.0.0.1:5432/sargamela_test`
+by default (override with `TEST_DATABASE_URL`; create it once with `createdb sargamela_test`).
+They refuse to run against the app database.
 
 ## Deploying
 
-Push to `main`: GitHub runs the checks (typecheck, lint, integration tests) and builds the site
-on a Linux x64 runner, then attaches the build to the rolling `deploy-latest` release. On the VPS,
-run `./deploy.sh`: it backs up the database, installs the build and restarts the site, and goes
-back by itself if the new release does not answer. One-time server setup and everyday commands:
-[docs/ci-cd-setup.md](docs/ci-cd-setup.md). The multi-event go-live, subdomains and schema
-changes: [docs/deploy.md](docs/deploy.md).
+Every push to `main` runs the checks (type check, lint, integration tests), builds the site on
+Linux and attaches the build to the rolling
+[`deploy-latest`](https://github.com/e-labInnovations/sargamela-v2/releases/tag/deploy-latest) release.
+On the server:
 
-## Testing
+```bash
+./deploy.sh              # back up the database, install the newest build, restart
+./deploy.sh --rollback   # go back one build
+```
 
-Integration tests (`pnpm test:int`) run against an isolated Postgres database, never the app database in `.env`. By default they use `postgresql://postgres:password@127.0.0.1:5432/sargamela_test`; override with `TEST_DATABASE_URL`. Create it once with `createdb sargamela_test`. `vitest.setup.ts` refuses to run against a database named `sargamela_v2` or `sargamela`.
+New migrations run when the app starts; if the new build doesn't answer, the script switches back by
+itself. One-time server setup: [docs/ci-cd-setup.md](docs/ci-cd-setup.md). Subdomains, nginx and
+the one-time move to multi-event: [docs/deploy.md](docs/deploy.md).
 
-## Questions
+## Using it for your fest
 
-If you have any issues or questions, reach out to us on [Discord](https://discord.com/invite/payload) or start a [GitHub discussion](https://github.com/payloadcms/payload/discussions).
+The code is public so you can read it, learn from it and run it for your own fest. You can use it
+free of charge for **non-commercial** purposes: a madrasa, school, community or other non-profit fest,
+personal projects, study and research. Changes and forks are fine on the same terms.
+
+Selling it, charging for hosting it, or running it as a paid service needs a separate commercial
+licence. Open an issue or contact [e-labInnovations](https://github.com/e-labInnovations) to ask.
+
+Issues and pull requests are welcome. By sending a pull request you agree that your change can be
+used under this project's licence, including in commercially licensed copies.
+
+## License
+
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). Copyright (c) 2025-2026 e-labInnovations.
+
+This is a source-available licence, not an OSI open-source licence. Code published here before
+the licence change was released under MIT, and copies taken under MIT before that change keep
+their MIT terms.
+
+Built on the [Payload website template](https://github.com/payloadcms/payload/tree/main/templates/website) (MIT).
