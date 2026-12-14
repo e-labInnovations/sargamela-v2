@@ -16,6 +16,7 @@ import { LivePreviewListener } from '@/components/LivePreviewListener'
 import HomePage from '../../../components/FestSite/Home'
 import type { Event } from '@/payload-types'
 import { getCurrentEvent } from '@/utilities/events/getCurrentEvent'
+import { pageDraftOptions } from '@/utilities/events/pageDraftOptions'
 import {
   EventSeoMissingError,
   getCachedEventSeo,
@@ -130,16 +131,20 @@ const getRequestEvent = cache(async (): Promise<Event | null> => {
 })
 
 const queryPageBySlug = cache(async ({ slug, tenant }: { slug: string; tenant: Event['id'] }) => {
-  const { isEnabled: draft } = await draftMode()
+  const { isEnabled: draftEnabled } = await draftMode()
 
   const payload = await getPayload({ config: configPromise })
+
+  // Drafts only for a logged-in user who can access this event.
+  const user = draftEnabled ? (await payload.auth({ headers: await headers() })).user : null
+  const { draft, overrideAccess } = pageDraftOptions({ draftEnabled, user, eventId: tenant })
 
   const result = await payload.find({
     collection: 'pages',
     draft,
     limit: 1,
     pagination: false,
-    overrideAccess: draft,
+    overrideAccess,
     where: {
       and: [{ slug: { equals: slug } }, { tenant: { equals: tenant } }],
     },

@@ -32,10 +32,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   let user
 
   try {
-    user = await payload.auth({
+    // `auth` resolves to `{ user, permissions }`: only `user` says whether anyone is logged in.
+    const result = await payload.auth({
       req: req as unknown as PayloadRequest,
       headers: req.headers,
     })
+    user = result.user
   } catch (error) {
     payload.logger.error({ err: error }, 'Error verifying token for live preview')
     return new Response('You are not allowed to preview this page', { status: 403 })
@@ -48,7 +50,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     return new Response('You are not allowed to preview this page', { status: 403 })
   }
 
-  // You can add additional checks here to see if the user is allowed to preview this page
+  // Which event's drafts the user may see is checked when the page renders
+  // (see `pageDraftOptions`).
 
   draft.enable()
 
