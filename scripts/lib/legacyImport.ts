@@ -19,6 +19,7 @@
  *   numbers them itself. String ids (array and block rows) are kept.
  * - The event `Sargamela 2026-27` is created (active, unlocked, no domains) and every column
  *   that references `events` (`tenant_id`, `version_tenant_id`) is set to it.
+ * - Every imported user becomes a `super-admin` (the legacy app had no roles).
  * - Everything is written in ONE transaction, which refuses to start when the target already
  *   holds any row (other than `payload_migrations`).
  */
@@ -555,6 +556,10 @@ export const importLegacy = async ({
         }
         if (imported !== rows.length) {
           throw new Error(`${table.target}: inserted ${imported} of ${rows.length} rows`)
+        }
+        if (table.target === 'users') {
+          // The legacy app had no roles: every legacy user was a full admin.
+          await targetClient.query(`UPDATE users SET role = 'super-admin'`)
         }
         counts[table.target] = { legacy: rows.length, imported }
       }

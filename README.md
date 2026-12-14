@@ -103,6 +103,12 @@ Basic access control is setup to limit access to various content based based on 
 
 For more details on how to extend this functionality, see the [Payload Access Control](https://payloadcms.com/docs/access-control/overview#access-control) docs.
 
+### Roles
+
+- **super-admin**: manages everything, including users, events and shared collections (media, forms, redirects).
+- **event-admin** (default for new users): sees and edits only the events assigned to their user (**Assign Event**), never the other events.
+- Only super admins change a user's role or events. The first user of an empty database becomes a super admin; the legacy import makes every imported user a super admin.
+
 ## Layout Builder
 
 Create unique page layouts for any type of content using a powerful layout builder. This template comes pre-configured with the following layout building blocks:

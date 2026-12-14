@@ -61,6 +61,7 @@ Names used below:
   program files, robots) become this event's **Event Settings** and **Event SEO**.
 - **Users** keep their email and password: everyone logs in with the same password as
   before. (On the first login Payload re-saves the password in its newer format; nothing to do.)
+  Every imported user becomes a **super admin** (both prod users today).
 - **Media** rows keep their file names, so the files in `public/media/` keep working. The media
   folder is not moved or copied: leave it where it is. (`public/media/` is not in git, so
   `git checkout` does not touch it. If you ever deploy into a different folder, copy
@@ -93,8 +94,13 @@ database contains a table it does not know.
   checks (no login check, no event, no lock check). Use the CSV **Import** instead.
 - **CSV import** now runs straight away in the upload request (no background job) and writes
   into the event selected in the admin.
-- **CSV export is not limited to the selected event**: an export contains rows of all events
-  (every admin can see every event). Filter on the event column if you need one event.
+- **CSV export is not limited to the selected event**: an export contains rows of every event
+  the user can see. Filter on the event column if you need one event.
+- **Roles.** Users have a role: **super admin** (everything: users, events, shared
+  collections) or **event admin** (only the events assigned to them). After the import both
+  existing users are super admins. To add an event admin, a super admin opens **Users** ->
+  **Create New**, sets **Role** to **Event admin**, adds one or more events with
+  **Assign Event**, and saves. Only super admins can change a user's role or events.
 
 ### Before the day: rehearse
 
@@ -202,9 +208,9 @@ an error if one is missing:
 DATABASE_URL="$NEW_URL" NODE_ENV=production npx pnpm@10 payload migrate
 ```
 
-The output must show `Migrating: 20261213_214730_initial` and `Migrated:  20261213_214730_initial`.
+The output must show `Migrating: 20261214_003042_initial` and `Migrated:  20261214_003042_initial`.
 Check: `psql -d "$NEW_DB" -Atc "SELECT name FROM payload_migrations"` prints exactly one line,
-`20261213_214730_initial`.
+`20261214_003042_initial`.
 
 If `payload migrate` asks about dev mode or a `dev` migration, answer **No**: you are on the
 wrong database. Stop and check `NEW_URL`.
@@ -231,7 +237,8 @@ LEGACY_DATABASE_URL="$LEGACY_URL" DATABASE_URL="$NEW_URL" NODE_ENV=production \
 echo $?    # must be 0
 ```
 
-It checks: the event, row counts per table, every copied row equals its old row (with new
+It checks: the event, that every user is a super admin (and the user count equals the old
+one), row counts per table, every copied row equals its old row (with new
 ids), every link points at an existing row, the event settings (points and grades) equal the
 old settings, and the scoreboard and the per-category scoreboard equal what the old site
 calculates from the old database. It prints the scores (old -> new) and ends with
@@ -348,7 +355,7 @@ scoreboard (legacy -> new):
   Karad                       11 ->    11
   Vazhayoor                   10 ->    10
   chunkam                      0 ->     0
-verify: OK (256 checks)
+verify: OK (260 checks)
 ```
 
 Your numbers will differ if data changed since.
@@ -603,5 +610,5 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
    `src/migrations/index.ts`.
 2. Deploy as in "Later deploys" (back up first).
 
-The go-live schema is the single migration `20261213_214730_initial`. Integration tests do not
+The go-live schema is the single migration `20261214_003042_initial`. Integration tests do not
 use migrations: they push the current schema into the `sargamela_test` database.

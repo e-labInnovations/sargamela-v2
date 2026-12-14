@@ -155,6 +155,10 @@ describe('legacy import', () => {
     expect((await payload.count({ collection: 'media' })).totalDocs).toBe(1)
     expect((await payload.count({ collection: 'users' })).totalDocs).toBe(1)
 
+    // Every imported user is a super admin.
+    const { docs: users } = await payload.find({ collection: 'users', depth: 0 })
+    expect(users.map((u) => [u.email, u.role])).toEqual([[EMAIL, 'super-admin']])
+
     // References point at the new participant / category UUIDs.
     const { docs: participants } = await payload.find({
       collection: 'participants',
@@ -243,6 +247,27 @@ describe('legacy import', () => {
     })
     expect(report.failures).toEqual([])
     expect(report.checks).toBeGreaterThan(10)
+  })
+
+  it('verify fails when a user is not a super admin or the user count differs', async () => {
+    await payload.db.pool.query(`UPDATE users SET role = 'event-admin' WHERE email = $1`, [EMAIL])
+    const { rows } = await payload.db.pool.query<{ id: string }>(
+      `INSERT INTO users (id, email, role) VALUES (gen_random_uuid(), 'extra@example.test', 'super-admin')
+       RETURNING id`,
+    )
+    try {
+      const report = await verifyLegacyImport({
+        source: legacyPool,
+        target: payload.db.pool,
+        payload,
+        log: () => {},
+      })
+      expect(report.failures).toContain(`users: 1 not super-admin (${EMAIL})`)
+      expect(report.failures).toContain('users: 2 users, legacy has 1')
+    } finally {
+      await payload.db.pool.query('DELETE FROM users WHERE id = $1', [rows[0].id])
+      await payload.db.pool.query(`UPDATE users SET role = 'super-admin' WHERE email = $1`, [EMAIL])
+    }
   })
 
   it('a legacy user can log in with the legacy password', async () => {

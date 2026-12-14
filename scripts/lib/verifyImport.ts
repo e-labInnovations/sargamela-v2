@@ -1,6 +1,7 @@
 /**
  * Compares the legacy database with the new one after `importLegacy`:
- * 1. the event exists (active, unlocked, no domains) and is the only one;
+ * 1. the event exists (active, unlocked, no domains) and is the only one; every user is a
+ *    super admin and the user count equals the legacy one;
  * 2. per-table row counts are equal;
  * 3. every imported row equals its legacy row with ids mapped (all columns, incl. settings);
  * 4. every relationship resolves (FK columns and rich text references);
@@ -246,6 +247,23 @@ export const verifyLegacyImport = async ({
   )
   check(domains[0].n === 0, `events: expected no domains, found ${domains[0].n}`)
   const eventId = event.id
+
+  // Users: same count as legacy, all super admins.
+  const { rows: legacyUsers } = await source.query<{ n: number }>(
+    'SELECT count(*)::int AS n FROM users',
+  )
+  const { rows: users } = await target.query<{ email: string; role: string | null }>(
+    'SELECT email, role::text AS role FROM users ORDER BY email',
+  )
+  check(
+    users.length === legacyUsers[0].n,
+    `users: ${users.length} users, legacy has ${legacyUsers[0].n}`,
+  )
+  const notSuperAdmins = users.filter((u) => u.role !== 'super-admin')
+  check(
+    notSuperAdmins.length === 0,
+    `users: ${notSuperAdmins.length} not super-admin (${notSuperAdmins.map((u) => u.email).join(', ')})`,
+  )
 
   // 2 + 3. Counts and row-by-row equality
   const legacyRows = await readLegacyRows(source, plan)
