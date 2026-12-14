@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, toast, useDocumentInfo } from '@payloadcms/ui'
+import { Button, toast, useAuth, useDocumentInfo } from '@payloadcms/ui'
 import React, { useState } from 'react'
 
 const slugify = (value: string): string =>
@@ -19,9 +19,10 @@ const ERROR_MESSAGES: Record<string, string> = {
 /** Admin button on the event edit view: copies the event (without results) into a new one. */
 export const CloneEventButton: React.FC = () => {
   const { id, data } = useDocumentInfo()
+  const { user } = useAuth()
   const [busy, setBusy] = useState(false)
 
-  if (!id) return null
+  if (!id || user?.role !== 'super-admin') return null
 
   const onClick = async () => {
     const name = window.prompt('Name of the new event', '')?.trim()

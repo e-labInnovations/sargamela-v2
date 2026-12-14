@@ -1,6 +1,9 @@
 import type { PayloadHandler } from 'payload'
 import { commitTransaction, initTransaction, killTransaction } from 'payload'
 
+import type { User } from '@/payload-types'
+import { isSuperAdmin } from '@/access/roles'
+
 import { cloneEvent } from '../cloneEvent'
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/
@@ -9,6 +12,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 /** `POST /api/events/:id/clone` with `{ name, slug }`. Runs the whole clone in one transaction. */
 export const cloneEventHandler: PayloadHandler = async (req) => {
   if (!req.user) return Response.json({ error: 'unauthorized' }, { status: 401 })
+  if (!isSuperAdmin(req.user as User)) return Response.json({ error: 'forbidden' }, { status: 403 })
 
   const sourceEventId = req.routeParams?.id
   if (typeof sourceEventId !== 'string' || sourceEventId === '') {

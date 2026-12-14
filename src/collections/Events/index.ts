@@ -1,7 +1,7 @@
-import type { CollectionConfig } from 'payload'
+import type { Access, CollectionConfig } from 'payload'
 
-import { anyone } from '@/access/anyone'
-import { authenticated } from '@/access/authenticated'
+import { isSuperAdmin, superAdminField, superAdminOnly, userEventIds } from '@/access/roles'
+import type { User } from '@/payload-types'
 
 import { cloneEventHandler } from './endpoints/clone'
 import { ensureSingleActive, ensureSingleActiveAfterOperation } from './hooks/ensureSingleActive'
@@ -9,9 +9,17 @@ import { normalizeDomains } from './hooks/normalizeDomains'
 import { preventDeleteWithData } from './hooks/preventDeleteWithData'
 import { revalidateEventsAfterChange, revalidateEventsAfterDelete } from './hooks/revalidateEvents'
 
+const assignedEventsOnly: Access = ({ req: { user } }) => {
+  if (!user) return false
+  if (isSuperAdmin(user as User)) return true
+  return { id: { in: userEventIds(user as User) } }
+}
+
 /**
  * Tenant collection: one document per Sargamela event.
- * Read is public because the public site resolves the current event from it.
+ * Public site resolution reads events server-side through the Local API without a user
+ * (access bypassed), so REST/admin access is restricted: super admins see and manage all
+ * events, event admins only see and rename the events assigned to them.
  */
 export const Events: CollectionConfig<'events'> = {
   slug: 'events',
@@ -21,10 +29,10 @@ export const Events: CollectionConfig<'events'> = {
     group: 'Event',
   },
   access: {
-    create: authenticated,
-    delete: authenticated,
-    read: anyone,
-    update: authenticated,
+    create: superAdminOnly,
+    delete: superAdminOnly,
+    read: assignedEventsOnly,
+    update: assignedEventsOnly,
   },
   timestamps: true,
   endpoints: [{ path: '/:id/clone', method: 'post', handler: cloneEventHandler }],
@@ -56,6 +64,7 @@ export const Events: CollectionConfig<'events'> = {
     },
     {
       name: 'slug',
+      access: { create: superAdminField, update: superAdminField },
       type: 'text',
       required: true,
       unique: true,
@@ -66,6 +75,7 @@ export const Events: CollectionConfig<'events'> = {
     },
     {
       name: 'domains',
+      access: { create: superAdminField, update: superAdminField },
       type: 'array',
       admin: {
         description:
@@ -81,6 +91,7 @@ export const Events: CollectionConfig<'events'> = {
     },
     {
       name: 'isActive',
+      access: { create: superAdminField, update: superAdminField },
       type: 'checkbox',
       defaultValue: false,
       admin: {
@@ -91,6 +102,7 @@ export const Events: CollectionConfig<'events'> = {
     },
     {
       name: 'locked',
+      access: { create: superAdminField, update: superAdminField },
       type: 'checkbox',
       defaultValue: false,
       admin: {
