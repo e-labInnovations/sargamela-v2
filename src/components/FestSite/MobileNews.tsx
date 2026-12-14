@@ -22,16 +22,16 @@ export const MobileNews: React.FC<MobileNewsProps> = ({ flashNews, scrollNews })
         <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
-          className="bg-linear-to-r/srgb from-news-red to-news-dark rounded-lg shadow-lg overflow-hidden"
+          className="bg-linear-to-r/srgb from-primary to-primary-deep rounded-lg shadow-lg overflow-hidden"
         >
           <div className="p-4">
             <div className="flex items-center gap-2 mb-3">
-              <Megaphone className="w-5 h-5 text-news-gold animate-pulse-fast" />
-              <span className="text-news-gold font-display font-bold uppercase text-sm tracking-wider">
+              <Megaphone className="w-5 h-5 text-primary-foreground animate-pulse-fast" />
+              <span className="text-primary-foreground font-display font-bold uppercase text-sm tracking-wider">
                 Flash News
               </span>
             </div>
-            <p className="text-white text-lg font-malayalam leading-relaxed whitespace-pre-wrap">
+            <p className="text-primary-foreground text-lg font-malayalam leading-relaxed whitespace-pre-wrap">
               {flashNewsText}
             </p>
           </div>
@@ -43,11 +43,11 @@ export const MobileNews: React.FC<MobileNewsProps> = ({ flashNews, scrollNews })
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-news-gold rounded-lg shadow-lg overflow-hidden"
+          className="bg-accent rounded-lg shadow-lg overflow-hidden"
         >
-          <div className="bg-news-red px-4 py-2 flex items-center gap-2">
-            <Radio className="w-4 h-4 text-white" />
-            <span className="text-white font-display font-bold uppercase text-xs tracking-wider">
+          <div className="bg-primary px-4 py-2 flex items-center gap-2">
+            <Radio className="w-4 h-4 text-primary-foreground" />
+            <span className="text-primary-foreground font-display font-bold uppercase text-xs tracking-wider">
               Latest Updates
             </span>
           </div>
@@ -60,8 +60,8 @@ export const MobileNews: React.FC<MobileNewsProps> = ({ flashNews, scrollNews })
                 transition={{ delay: index * 0.1 }}
                 className="flex items-start gap-3"
               >
-                <div className="w-2 h-2 bg-news-red rounded-full mt-2 shrink-0"></div>
-                <p className="text-news-black font-malayalam font-bold text-base flex-1">
+                <div className="w-2 h-2 bg-accent-foreground rounded-full mt-2 shrink-0"></div>
+                <p className="text-accent-foreground font-malayalam font-bold text-base flex-1">
                   {news.text}
                 </p>
               </motion.div>

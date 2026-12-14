@@ -61,6 +61,14 @@
   --color-gold: hsl(var(--gold));
   --color-silver: hsl(var(--silver));
   --color-bronze: hsl(var(--bronze));
+  /* Derived shades for FestSite gradients (follow the active theme's primary) */
+  --color-primary-deep: color-mix(in srgb, hsl(var(--primary)) 68%, black);
+  --color-primary-darker: color-mix(in srgb, hsl(var(--primary)) 58%, black);
+  /* Surfaces that stay dark in both colour modes (hero, footer) and the text used on them */
+  --color-dark-surface: #050505;
+  --color-on-dark: #ffffff;
+  /* Medal colours are bright in every theme, so text on them is always dark */
+  --color-gold-foreground: hsl(222.2 84% 4.9%);
   /* Custom colors for live page */
   --color-news-red: #dc143c;
   --color-news-dark: #8b0000;

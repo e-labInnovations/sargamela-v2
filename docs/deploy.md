@@ -215,9 +215,9 @@ an error if one is missing:
 DATABASE_URL="$NEW_URL" NODE_ENV=production npx pnpm@10 payload migrate
 ```
 
-The output must show `Migrating: 20261214_003042_initial` and `Migrated:  20261214_003042_initial`.
+The output must show `Migrating: 20261214_023709_initial` and `Migrated:  20261214_023709_initial`.
 Check: `psql -d "$NEW_DB" -Atc "SELECT name FROM payload_migrations"` prints exactly one line,
-`20261214_003042_initial`.
+`20261214_023709_initial`.
 
 If `payload migrate` asks about dev mode or a `dev` migration, answer **No**: you are on the
 wrong database. Stop and check `NEW_URL`.
@@ -646,5 +646,5 @@ curl -sI http://2026.sargamela.elabins.com/ | grep -i '^location'   # -> https:/
 2. Push to `main`, wait for the build, then deploy as in "Later deploys" (`./deploy.sh` backs up
    first).
 
-The go-live schema is the single migration `20261214_003042_initial`. Integration tests do not
+The go-live schema is the single migration `20261214_023709_initial`. Integration tests do not
 use migrations: they push the current schema into the `sargamela_test` database.

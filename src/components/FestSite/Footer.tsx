@@ -57,12 +57,12 @@ export const Footer: React.FC<FooterProps> = ({
   }
 
   return (
-    <footer className="bg-linear-to-b/srgb from-news-dark to-black text-white py-8 px-4">
+    <footer className="bg-linear-to-b/srgb from-primary-darker to-dark-surface text-on-dark py-8 px-4">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Organizer Name */}
         {organizerName && (
           <div className="text-center">
-            <h3 className="text-2xl font-malayalam font-bold text-news-gold mb-2">
+            <h3 className="text-2xl font-malayalam font-bold text-accent mb-2">
               {organizerName}
             </h3>
           </div>
@@ -74,7 +74,7 @@ export const Footer: React.FC<FooterProps> = ({
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="flex items-center gap-2 hover:text-news-gold transition-colors"
+                className="flex items-center gap-2 hover:text-accent transition-colors"
               >
                 <Mail className="w-4 h-4" />
                 <span>{contactEmail}</span>
@@ -83,7 +83,7 @@ export const Footer: React.FC<FooterProps> = ({
             {contactPhone && (
               <a
                 href={`tel:${contactPhone}`}
-                className="flex items-center gap-2 hover:text-news-gold transition-colors"
+                className="flex items-center gap-2 hover:text-accent transition-colors"
               >
                 <Phone className="w-4 h-4" />
                 <span>{contactPhone}</span>
@@ -101,7 +101,7 @@ export const Footer: React.FC<FooterProps> = ({
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-2 px-4 py-2 bg-news-red hover:bg-news-gold rounded-lg transition-colors"
+                className="flex items-center gap-2 px-4 py-2 bg-primary hover:bg-accent hover:text-accent-foreground rounded-lg transition-colors"
                 aria-label={getSocialLabel(link.platform)}
               >
                 {getSocialIcon(link.platform)}
@@ -112,7 +112,7 @@ export const Footer: React.FC<FooterProps> = ({
         )}
 
         {/* Copyright */}
-        <div className="text-center text-xs text-gray-400 border-t border-gray-700 pt-4">
+        <div className="text-center text-xs text-on-dark/60 border-t border-on-dark/20 pt-4">
           <p>
             © {new Date().getFullYear()} {organizerName || 'Sargamela'}. All rights reserved.
           </p>
@@ -122,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({
               href="https://elabins.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-news-gold hover:underline"
+              className="text-accent hover:underline"
             >
               elabins.com
             </a>

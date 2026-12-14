@@ -239,6 +239,10 @@ That's it! The Docker instance will help you get up and running quickly while al
 
 Each yearly fest is an event (tenant). To start a new year, open an event in the admin panel and use the clone action; it copies settings, SEO, categories, participants, items and pages into a new inactive event. There is no seed script. Go-live (new database, `initial` migration, one-time legacy import) is described in `docs/deploy.md`.
 
+## Themes
+
+Each event picks its own colours in **Event Settings > Appearance**: one of six presets (Classic red & gold, Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold) or custom colours from four hex values. Every theme has a light and a dark mode; the event sets the default mode and whether visitors get a sun/moon switch. The public site is themed; the big-screen `/live` display and the admin panel are not. Details: [docs/themes.md](docs/themes.md).
+
 ## Deploying
 
 Push to `main`: GitHub runs the checks (typecheck, lint, integration tests) and builds the site

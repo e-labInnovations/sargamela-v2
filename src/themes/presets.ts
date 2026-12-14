@@ -149,7 +149,7 @@ const classicLight: TokenSet = {
   'secondary-foreground': '222.2 47.4% 11.2%',
   muted: '210 40% 96.1%',
   'muted-foreground': '215.4 16.3% 46.9%',
-  accent: '210 40% 96.1%',
+  accent: '51 100% 50%', // news gold
   'accent-foreground': '222.2 47.4% 11.2%',
   destructive: '0 84.2% 60.2%',
   'destructive-foreground': '210 40% 98%',
@@ -175,8 +175,8 @@ const classicDark: TokenSet = {
   'secondary-foreground': '210 40% 98%',
   muted: '217.2 32.6% 17.5%',
   'muted-foreground': '215 20.2% 65.1%',
-  accent: '217.2 32.6% 17.5%',
-  'accent-foreground': '210 40% 98%',
+  accent: '51 100% 50%', // news gold
+  'accent-foreground': '222.2 47.4% 11.2%',
   destructive: '0 62.8% 30.6%',
   'destructive-foreground': '210 40% 98%',
   border: '0 0% 15%',
@@ -194,7 +194,7 @@ export const PRESETS: Record<PresetId, { label: string; light: TokenSet; dark: T
     label: 'Emerald',
     ...deriveTokens({
       primary: '#047857',
-      accent: '#fbbf24',
+      accent: '#14b8a6',
       lightBg: '#f7fdf9',
       darkBg: '#04100a',
     }),
@@ -212,7 +212,7 @@ export const PRESETS: Record<PresetId, { label: string; light: TokenSet; dark: T
     label: 'Sunset orange',
     ...deriveTokens({
       primary: '#c2410c',
-      accent: '#facc15',
+      accent: '#e11d48',
       lightBg: '#fffaf5',
       darkBg: '#140a04',
     }),
