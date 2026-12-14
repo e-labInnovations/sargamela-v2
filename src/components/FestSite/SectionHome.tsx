@@ -65,7 +65,7 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
                 initial={{ x: 20, opacity: 0 }}
                 animate={{ x: 0, opacity: 1 }}
                 transition={{ delay: 0.2 }}
-                src="/media/KNM Logo.png"
+                src="/logo.png"
                 alt="KNM Education Board"
                 className="w-16 h-16 object-contain"
               />
