@@ -5,8 +5,8 @@ Every event (yearly fest) has its own look on the public site. Event admins set 
 ## Pick a theme
 
 1. Open **Event Settings** for the event, then the **Appearance** tab.
-2. Choose a **Theme**: Classic (red & gold, the original look), Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold, or **Custom colours**.
-3. Save. The public site picks it up within about a minute (settings are cached).
+2. Choose a **Theme**: Classic (red & gold, the original look), Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold, **Custom colours**, or **Pasted theme (AI)**.
+3. Save. The public site shows the new theme on the next page load.
 
 Each preset has a matching light and dark version, and text colours are chosen so they stay readable (at least 4.5:1 contrast) on their backgrounds.
 
@@ -38,7 +38,7 @@ In Event Settings, Appearance tab, the "Make a theme with AI" panel lets you cre
 3. Paste the AI's reply into **Paste the AI response** (extra text and code fences around the JSON are fine) and click **Preview**.
 4. Preview lists problems, automatic fixes and notes, then shows a light and a dark mock of the site. Colours may be hex (`#rgb` or `#rrggbb`) or `H S% L%`.
    - Missing colours (or a whole missing dark mode) are derived from the pasted primary and background.
-   - Text colours that fail the 4.5:1 contrast rule are adjusted automatically; the list says which.
+   - Text colours that fail the 4.5:1 contrast rule are adjusted automatically; the list says which. This includes the primary colour (it is also used as text on the page), muted text, the medal colours and the accent used on the dark hero and footer. A `success` colour outside green is moved back into the green range.
    - Unknown or invalid values are ignored with a note, so nothing unsafe reaches the page.
 5. Click **Use this theme**, then **Save**. The theme preset becomes "Pasted theme (AI)". Contrast is enforced again when the site renders. If the stored theme is ever invalid the site falls back to Classic.
 

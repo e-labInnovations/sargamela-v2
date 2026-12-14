@@ -241,7 +241,7 @@ Each yearly fest is an event (tenant). To start a new year, open an event in the
 
 ## Themes
 
-Each event picks its own colours in **Event Settings > Appearance**: one of six presets (Classic red & gold, Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold) or custom colours from four hex values. Every theme has a light and a dark mode; the event sets the default mode and whether visitors get a sun/moon switch. The public site is themed; the big-screen `/live` display and the admin panel are not. Details: [docs/themes.md](docs/themes.md).
+Each event picks its own colours in **Event Settings > Appearance**: one of six presets (Classic red & gold, Emerald, Royal purple, Sunset orange, Ocean blue, Maroon & gold), custom colours from four hex values, or a pasted theme made with an AI assistant (Pasted theme (AI)). Every theme has a light and a dark mode; the event sets the default mode and whether visitors get a sun/moon switch. The public site is themed; the big-screen `/live` display and the admin panel are not. Details: [docs/themes.md](docs/themes.md).
 
 ## Deploying
 

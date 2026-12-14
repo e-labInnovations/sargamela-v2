@@ -95,7 +95,7 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
                 </div>
               )}
               {settings.introSlide?.titleLine2 && (
-                <div className="text-2xl md:text-3xl font-malayalam font-semibold text-accent">
+                <div className="text-2xl md:text-3xl font-malayalam font-semibold text-accent-on-dark">
                   {settings.introSlide.titleLine2}
                 </div>
               )}
@@ -106,7 +106,7 @@ const SectionHome = ({ settings, participants, categories }: SectionHomeProps) =
           {settings.introSlide?.titleLine3 && (
             <>
               <div className="text-4xl font-malayalam font-bold text-on-dark mb-3">
-                <div className="text-accent">{settings.introSlide.titleLine3}</div>
+                <div className="text-accent-on-dark">{settings.introSlide.titleLine3}</div>
               </div>
               <div className="h-1 w-24 bg-accent mx-auto mt-4 mb-6"></div>
             </>

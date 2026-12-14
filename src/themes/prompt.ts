@@ -15,12 +15,15 @@ const PURPOSE: Record<ThemeTokenName, string> = {
   'muted-foreground': 'dimmed text colour on the page background (captions, hints)',
   accent: 'secondary highlight colour for badges and hover states',
   'accent-foreground': 'text colour on accent backgrounds',
+  'accent-on-dark':
+    'accent-coloured text on the always-near-black hero banner and footer (a light, readable version of the accent)',
   destructive: 'colour for delete or danger actions',
   'destructive-foreground': 'text colour on destructive buttons',
   border: 'borders and dividers',
   input: 'borders of form inputs',
   ring: 'focus outline colour',
-  success: 'green colour for success states: first-place table cells and the Live status (keep it green)',
+  success:
+    'green colour for success states: first-place table cells and the Live status (keep it green)',
   'success-foreground': 'text colour on success backgrounds',
   warning: 'background of warning notices',
   error: 'background of error notices',
@@ -55,8 +58,12 @@ export const buildThemePrompt = (opts: { description?: string; festName?: string
     '- foreground on background',
     '- card-foreground on card',
     '- primary-foreground on primary',
-    '- muted-foreground on background',
+    '- primary on background (primary is also used as text and in numbers)',
+    '- primary on card',
+    '- muted-foreground on background, card and muted',
     '- header-foreground on header',
+    '- accent-on-dark on near-black (#050505)',
+    '- gold, silver and bronze must each be light enough for near-black text (4.5:1)',
     'The light theme should have a light background and the dark theme a dark background. Keep gold, silver and bronze recognisable as medal colours.',
   ]
     .filter((l, i, a) => l !== '' || a[i - 1] !== '')

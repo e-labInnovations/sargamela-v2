@@ -13,6 +13,7 @@ export type ThemeTokenName =
   | 'muted-foreground'
   | 'accent'
   | 'accent-foreground'
+  | 'accent-on-dark'
   | 'destructive'
   | 'destructive-foreground'
   | 'border'
@@ -46,6 +47,7 @@ export const TOKEN_NAMES: ThemeTokenName[] = [
   'muted-foreground',
   'accent',
   'accent-foreground',
+  'accent-on-dark',
   'destructive',
   'destructive-foreground',
   'border',

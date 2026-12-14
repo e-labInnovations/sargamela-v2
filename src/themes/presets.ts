@@ -1,6 +1,14 @@
 import { type ColorMode, isColorMode } from './colorMode'
 import { parsePastedTheme } from './pasted'
-import { type Hsl, type TokenSet, contrastRatio, formatHsl, parseHex, rgbToHsl } from './tokens'
+import {
+  type Hsl,
+  type TokenSet,
+  contrastRatio,
+  formatHsl,
+  parseHex,
+  parseTriplet,
+  rgbToHsl,
+} from './tokens'
 
 export const PRESET_IDS = ['classic', 'emerald', 'royal', 'sunset', 'ocean', 'maroon'] as const
 export type PresetId = (typeof PRESET_IDS)[number]
@@ -9,7 +17,7 @@ export type ThemeId = PresetId | 'custom' | 'pasted'
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n))
 const hsl = (h: number, s: number, l: number) => formatHsl({ h, s, l })
 const WHITE = '0 0% 100%'
-const NEAR_BLACK = '222.2 84% 4.9%'
+export const NEAR_BLACK = '222.2 84% 4.9%'
 
 const hexHsl = (hex: string): Hsl => rgbToHsl(parseHex(hex)!)
 
@@ -17,13 +25,24 @@ const hexHsl = (hex: string): Hsl => rgbToHsl(parseHex(hex)!)
 const readableOn = (bg: string): string =>
   contrastRatio(bg, WHITE) >= contrastRatio(bg, NEAR_BLACK) ? WHITE : NEAR_BLACK
 
-/** Moves lightness of `c` away from `bgLum` direction until contrast with `against` is >= 4.5. */
-const ensureContrast = (c: Hsl, against: string, direction: 1 | -1): Hsl => {
+/** Text on the always-dark hero/footer surface (globals.css --color-dark-surface #050505). */
+export const DARK_SURFACE = '0 0% 2%'
+
+/** Moves lightness of `c` in `direction` until contrast with every colour in `against` is >= 4.5. */
+export const ensureContrast = (c: Hsl, against: string | string[], direction: 1 | -1): Hsl => {
+  const list = Array.isArray(against) ? against : [against]
+  const ok = (x: Hsl) => list.every((a) => contrastRatio(formatHsl(x), a) >= 4.5)
   let cur = { ...c }
-  for (let i = 0; i < 100 && contrastRatio(formatHsl(cur), against) < 4.5; i++) {
+  for (let i = 0; i < 100 && !ok(cur); i++) {
     cur = { ...cur, l: clamp(cur.l + direction * 1, 0, 100) }
   }
   return cur
+}
+
+/** Accent lightened (if needed) so it reads as text on the always-dark hero and footer. */
+export const accentOnDark = (accent: string): string => {
+  const a = parseTriplet(accent)
+  return a ? formatHsl(ensureContrast(a, DARK_SURFACE, 1)) : accent
 }
 
 const STATUS_LIGHT = {
@@ -57,15 +76,13 @@ export const deriveTokens = (seeds: Seeds): { light: TokenSet; dark: TokenSet } 
   const lFg = hsl(lbg.h, 40, 6)
   const lCardL = lbg.l > 50 ? lbg.l - 4 : lbg.l + 4
   const lCard = hsl(lbg.h, lbg.s, clamp(lCardL, 0, 100))
-  const lPrimary = formatHsl(prim)
+  // primary is also used as text on the page: keep it >= 4.5:1 on background and card
+  const lPrimary = formatHsl(ensureContrast(prim, [lBg, lCard], -1))
   const lPrimaryFg = readableOn(lPrimary)
-  // fall back to a darker primary if neither text colour reaches 4.5
-  const lPrimaryFinal =
-    contrastRatio(lPrimary, lPrimaryFg) >= 4.5
-      ? lPrimary
-      : formatHsl(ensureContrast(prim, lPrimaryFg, lPrimaryFg === WHITE ? -1 : 1))
   const lSecondary = hsl(lbg.h, Math.min(lbg.s, 40), clamp(lbg.l - 6, 0, 100))
-  const lMutedFg = formatHsl(ensureContrast({ h: lbg.h, s: 16, l: 46 }, lBg, -1))
+  const lMutedFg = formatHsl(
+    ensureContrast({ h: lbg.h, s: 16, l: 46 }, [lBg, lCard, lSecondary], -1),
+  )
   const lAccent = formatHsl(acc)
   const lBorder = hsl(lbg.h, Math.min(lbg.s, 12), clamp(lbg.l - 14, 0, 100))
   const light: TokenSet = {
@@ -75,7 +92,7 @@ export const deriveTokens = (seeds: Seeds): { light: TokenSet; dark: TokenSet } 
     'card-foreground': lFg,
     popover: lBg,
     'popover-foreground': lFg,
-    primary: lPrimaryFinal,
+    primary: lPrimary,
     'primary-foreground': lPrimaryFg,
     secondary: lSecondary,
     'secondary-foreground': lFg,
@@ -83,13 +100,14 @@ export const deriveTokens = (seeds: Seeds): { light: TokenSet; dark: TokenSet } 
     'muted-foreground': lMutedFg,
     accent: lAccent,
     'accent-foreground': readableOn(lAccent),
+    'accent-on-dark': accentOnDark(lAccent),
     destructive: '0 84.2% 60.2%',
     'destructive-foreground': '210 40% 98%',
     border: lBorder,
     input: lBorder,
-    ring: lPrimaryFinal,
+    ring: lPrimary,
     ...STATUS_LIGHT,
-    header: lPrimaryFinal,
+    header: lPrimary,
     'header-foreground': lPrimaryFg,
     ...MEDALS,
   }
@@ -98,15 +116,15 @@ export const deriveTokens = (seeds: Seeds): { light: TokenSet; dark: TokenSet } 
   const dBg = formatHsl(dbg)
   const dFg = hsl(dbg.h, 30, 96)
   const dCard = hsl(dbg.h, dbg.s, clamp(dbg.l + 4, 0, 100))
+  // primary is also used as text on the page: lighten until >= 4.5:1 on background and card
+  // (and on near-black, the foreground used on it)
   const dPrimaryBase: Hsl = { h: prim.h, s: prim.s, l: Math.max(prim.l, 58) }
-  const dPrimary0 = formatHsl(dPrimaryBase)
-  const dPrimaryFg = readableOn(dPrimary0)
-  const dPrimary =
-    contrastRatio(dPrimary0, dPrimaryFg) >= 4.5
-      ? dPrimary0
-      : formatHsl(ensureContrast(dPrimaryBase, dPrimaryFg, dPrimaryFg === WHITE ? -1 : 1))
+  const dPrimary = formatHsl(ensureContrast(dPrimaryBase, [dBg, dCard, NEAR_BLACK], 1))
+  const dPrimaryFg = readableOn(dPrimary)
   const dSecondary = hsl(dbg.h, Math.min(dbg.s + 10, 30), clamp(dbg.l + 14, 0, 100))
-  const dMutedFg = formatHsl(ensureContrast({ h: dbg.h, s: 20, l: 65 }, dBg, 1))
+  const dMutedFg = formatHsl(
+    ensureContrast({ h: dbg.h, s: 20, l: 65 }, [dBg, dCard, dSecondary], 1),
+  )
   const dAccentHsl: Hsl = { h: acc.h, s: acc.s, l: clamp(acc.l, 40, 60) }
   const dAccent = formatHsl(dAccentHsl)
   const dBorder = hsl(dbg.h, Math.min(dbg.s, 12), clamp(dbg.l + 14, 0, 100))
@@ -126,6 +144,7 @@ export const deriveTokens = (seeds: Seeds): { light: TokenSet; dark: TokenSet } 
     'muted-foreground': dMutedFg,
     accent: dAccent,
     'accent-foreground': readableOn(dAccent),
+    'accent-on-dark': accentOnDark(dAccent),
     destructive: '0 62.8% 30.6%',
     'destructive-foreground': '210 40% 98%',
     border: dBorder,
@@ -147,6 +166,14 @@ const classicBase = deriveTokens({
   darkBg: '#000000',
 })
 
+// classic keeps today's greys; muted text is nudged (only if needed) to reach 4.5:1 on every surface
+const classicMutedLight = formatHsl(
+  ensureContrast({ h: 215.4, s: 16.3, l: 46.9 }, ['0 0% 100%', '240 5% 96%', '210 40% 96.1%'], -1),
+)
+const classicMutedDark = formatHsl(
+  ensureContrast({ h: 215, s: 20.2, l: 65.1 }, ['0 0% 0%', '0 0% 4%', '217.2 32.6% 17.5%'], 1),
+)
+
 const classicLight: TokenSet = {
   background: '0 0% 100%',
   foreground: '222.2 84% 4.9%',
@@ -159,9 +186,10 @@ const classicLight: TokenSet = {
   secondary: '210 40% 96.1%',
   'secondary-foreground': '222.2 47.4% 11.2%',
   muted: '210 40% 96.1%',
-  'muted-foreground': '215.4 16.3% 46.9%',
+  'muted-foreground': classicMutedLight,
   accent: '51 100% 50%', // news gold
   'accent-foreground': '222.2 47.4% 11.2%',
+  'accent-on-dark': accentOnDark('51 100% 50%'),
   destructive: '0 84.2% 60.2%',
   'destructive-foreground': '210 40% 98%',
   border: '240 6% 80%',
@@ -185,9 +213,10 @@ const classicDark: TokenSet = {
   secondary: '217.2 32.6% 17.5%',
   'secondary-foreground': '210 40% 98%',
   muted: '217.2 32.6% 17.5%',
-  'muted-foreground': '215 20.2% 65.1%',
+  'muted-foreground': classicMutedDark,
   accent: '51 100% 50%', // news gold
   'accent-foreground': '222.2 47.4% 11.2%',
+  'accent-on-dark': accentOnDark('51 100% 50%'),
   destructive: '0 62.8% 30.6%',
   'destructive-foreground': '210 40% 98%',
   border: '0 0% 15%',

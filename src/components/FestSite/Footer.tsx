@@ -62,7 +62,7 @@ export const Footer: React.FC<FooterProps> = ({
         {/* Organizer Name */}
         {organizerName && (
           <div className="text-center">
-            <h3 className="text-2xl font-malayalam font-bold text-accent mb-2">
+            <h3 className="text-2xl font-malayalam font-bold text-accent-on-dark mb-2">
               {organizerName}
             </h3>
           </div>
@@ -74,7 +74,7 @@ export const Footer: React.FC<FooterProps> = ({
             {contactEmail && (
               <a
                 href={`mailto:${contactEmail}`}
-                className="flex items-center gap-2 hover:text-accent transition-colors"
+                className="flex items-center gap-2 hover:text-accent-on-dark transition-colors"
               >
                 <Mail className="w-4 h-4" />
                 <span>{contactEmail}</span>
@@ -83,7 +83,7 @@ export const Footer: React.FC<FooterProps> = ({
             {contactPhone && (
               <a
                 href={`tel:${contactPhone}`}
-                className="flex items-center gap-2 hover:text-accent transition-colors"
+                className="flex items-center gap-2 hover:text-accent-on-dark transition-colors"
               >
                 <Phone className="w-4 h-4" />
                 <span>{contactPhone}</span>
@@ -122,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({
               href="https://elabins.com"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent hover:underline"
+              className="text-accent-on-dark hover:underline"
             >
               elabins.com
             </a>

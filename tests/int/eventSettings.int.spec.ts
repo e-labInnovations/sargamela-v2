@@ -1,8 +1,4 @@
-import {
-  getPayload,
-  Payload,
-  type RequiredDataFromCollectionSlug,
-} from 'payload'
+import { getPayload, Payload, type RequiredDataFromCollectionSlug } from 'payload'
 import config from '@/payload.config'
 import type { EventSeo, EventSetting } from '@/payload-types'
 
@@ -110,7 +106,9 @@ describe('event settings/seo readers', () => {
         id: doc.id,
         data: { theme: { preset: 'custom', custom: { primary: 'zzz' } } },
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({
+      data: { errors: [{ path: 'theme.custom.primary' }] },
+    })
     const ok = await payload.update({
       collection: 'eventSettings',
       id: doc.id,
@@ -131,14 +129,18 @@ describe('event settings/seo readers', () => {
         id: doc.id,
         data: { theme: { preset: 'pasted', pasted: { light: { background: 'red;}' } } } },
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({
+      data: { errors: [{ path: 'theme.pasted' }] },
+    })
     await expect(
       payload.update({
         collection: 'eventSettings',
         id: doc.id,
         data: { theme: { preset: 'pasted' } },
       }),
-    ).rejects.toThrow()
+    ).rejects.toMatchObject({
+      data: { errors: [{ path: 'theme.pasted' }] },
+    })
     const ok = await payload.update({
       collection: 'eventSettings',
       id: doc.id,

@@ -1,4 +1,4 @@
-import { deriveTokens } from './presets'
+import { DARK_SURFACE, NEAR_BLACK, accentOnDark, deriveTokens, ensureContrast } from './presets'
 import {
   type Hsl,
   type ThemeTokenName,
@@ -105,6 +105,10 @@ const fixForeground = (fg: string, bg: string): string => {
   return contrastRatio('0 0% 0%', bg) >= contrastRatio('0 0% 100%', bg) ? '0 0% 0%' : '0 0% 100%'
 }
 
+const GREEN_MIN = 100
+const GREEN_MAX = 160
+const MEDALS: ThemeTokenName[] = ['gold', 'silver', 'bronze']
+
 const parseMode = (
   mode: 'light' | 'dark',
   raw: unknown,
@@ -198,8 +202,58 @@ export const parsePastedTheme = (input: unknown): ParsePastedResult => {
         missing.push(n)
       }
     }
-    if (given && missing.length) {
-      warnings.push(`Missing ${mode} tokens were derived: ${missing.join(', ')}.`)
+    const missingShown = missing.filter((n) => n !== 'accent-on-dark')
+    if (given && missingShown.length) {
+      warnings.push(`Missing ${mode} tokens were derived: ${missingShown.join(', ')}.`)
+    }
+    const fix = (name: ThemeTokenName, after: string, why: string) => {
+      fixes.push(`${mode} ${name} adjusted (${set[name]} to ${after}) ${why}`)
+      set[name] = after
+    }
+    // success is the first-place green: keep the hue in the green range
+    const succ = parseTriplet(set.success)!
+    if (succ.h < GREEN_MIN || succ.h > GREEN_MAX) {
+      const h = succ.h < GREEN_MIN ? GREEN_MIN : GREEN_MAX
+      fix(
+        'success',
+        formatHsl({ ...succ, h: succ.s < 20 ? 142 : h, s: Math.max(succ.s, 40) }),
+        'to stay green.',
+      )
+    }
+    // primary is used as text on the page: it must read on background and card
+    const prim = parseTriplet(set.primary)!
+    const primFixed = ensureContrast(prim, [set.background, set.card], mode === 'light' ? -1 : 1)
+    if (formatHsl(primFixed) !== formatHsl(prim)) {
+      fix('primary', formatHsl(primFixed), 'to reach 4.5:1 on background and card.')
+    }
+    // medal colours carry dark text
+    for (const m of MEDALS) {
+      const c = parseTriplet(set[m])!
+      const lifted = ensureContrast(c, NEAR_BLACK, 1)
+      if (formatHsl(lifted) !== formatHsl(c)) {
+        fix(m, formatHsl(lifted), 'to reach 4.5:1 with the dark medal text.')
+      }
+    }
+    // muted text sits on background, card and muted areas
+    for (const bgName of ['card', 'muted'] as const) {
+      if (contrastRatio(set['muted-foreground'], set[bgName]) < 4.5) {
+        const m = parseTriplet(set['muted-foreground'])!
+        const after = ensureContrast(
+          m,
+          [set.background, set.card, set.muted],
+          parseTriplet(set.background)!.l > 50 ? -1 : 1,
+        )
+        fix('muted-foreground', formatHsl(after), 'to reach 4.5:1 on card and muted.')
+        break
+      }
+    }
+    if (!given?.['accent-on-dark']) set['accent-on-dark'] = accentOnDark(set.accent)
+    else if (contrastRatio(set['accent-on-dark'], DARK_SURFACE) < 4.5) {
+      fix(
+        'accent-on-dark',
+        formatHsl(ensureContrast(parseTriplet(set['accent-on-dark'])!, DARK_SURFACE, 1)),
+        'to reach 4.5:1 on the dark hero.',
+      )
     }
     for (const [fgName, bgName] of READABLE_PAIRS) {
       if (contrastRatio(set[fgName], set[bgName]) < 4.5) {

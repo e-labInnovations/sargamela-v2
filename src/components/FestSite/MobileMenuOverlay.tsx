@@ -45,7 +45,7 @@ const MobileMenuOverlay = ({
                 className={`w-full px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center gap-3 transition-all ${
                   activeSection === 'home'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'bg-muted text-foreground hover:bg-muted'
+                    : 'bg-muted text-foreground hover:bg-accent/20'
                 }`}
               >
                 <Home className="w-5 h-5" />
@@ -57,7 +57,7 @@ const MobileMenuOverlay = ({
                 className={`w-full px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center gap-3 transition-all ${
                   activeSection === 'scoreboard'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'bg-muted text-foreground hover:bg-muted'
+                    : 'bg-muted text-foreground hover:bg-accent/20'
                 }`}
               >
                 <Trophy className="w-5 h-5" />
@@ -69,7 +69,7 @@ const MobileMenuOverlay = ({
                 className={`w-full px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center gap-3 transition-all ${
                   activeSection === 'categories'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'bg-muted text-foreground hover:bg-muted'
+                    : 'bg-muted text-foreground hover:bg-accent/20'
                 }`}
               >
                 <Table className="w-5 h-5" />
@@ -81,7 +81,7 @@ const MobileMenuOverlay = ({
                 className={`w-full px-4 py-3 rounded-lg font-display font-bold text-sm flex items-center gap-3 transition-all relative ${
                   activeSection === 'news'
                     ? 'bg-primary text-primary-foreground shadow-md'
-                    : 'bg-muted text-foreground hover:bg-muted'
+                    : 'bg-muted text-foreground hover:bg-accent/20'
                 }`}
               >
                 <Radio className="w-5 h-5" />

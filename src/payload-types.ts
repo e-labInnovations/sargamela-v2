@@ -1050,7 +1050,7 @@ export interface EventSetting {
       darkBackground?: string | null;
     };
     /**
-     * Validated colours of the pasted theme. Use the helper above to change it.
+     * Validated colours of the pasted theme. Use the helper below to change it.
      */
     pasted?:
       | {

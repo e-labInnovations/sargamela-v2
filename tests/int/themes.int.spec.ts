@@ -20,16 +20,48 @@ const pairs = (t: TokenSet): [string, string, string][] => [
   ['success-foreground/success', t['success-foreground'], t.success],
 ]
 
+const DARK_SURFACE = '0 0% 2%'
+const MEDAL_TEXT = '222.2 84% 4.9%'
+
 const expectContrast = (t: TokenSet, label: string) => {
   for (const [name, fg, bg] of pairs(t)) {
     expect(contrastRatio(fg, bg), `${label} ${name}`).toBeGreaterThanOrEqual(4.5)
   }
 }
 
+/** Text-on-page checks added in the final review: primary text, muted text, accent on the dark hero. */
+const expectPageText = (t: TokenSet, label: string) => {
+  for (const bg of ['background', 'card'] as const) {
+    expect(contrastRatio(t.primary, t[bg]), `${label} primary/${bg}`).toBeGreaterThanOrEqual(4.5)
+  }
+  for (const bg of ['background', 'card', 'muted'] as const) {
+    expect(
+      contrastRatio(t['muted-foreground'], t[bg]),
+      `${label} muted-fg/${bg}`,
+    ).toBeGreaterThanOrEqual(4.5)
+  }
+  expect(
+    contrastRatio(t['accent-on-dark'], DARK_SURFACE),
+    `${label} accent-on-dark`,
+  ).toBeGreaterThanOrEqual(4.5)
+  for (const m of ['gold', 'silver', 'bronze'] as const) {
+    expect(contrastRatio(MEDAL_TEXT, t[m]), `${label} ${m}`).toBeGreaterThanOrEqual(4.5)
+  }
+  expect(
+    contrastRatio(t['primary-foreground'], t.primary),
+    `${label} primary-fg`,
+  ).toBeGreaterThanOrEqual(4.5)
+}
+
 describe('theme presets', () => {
   it.each(PRESET_IDS)('%s meets contrast in light and dark', (id) => {
     expectContrast(PRESETS[id].light, `${id} light`)
     expectContrast(PRESETS[id].dark, `${id} dark`)
+  })
+
+  it.each(PRESET_IDS)('%s keeps primary, muted and accent-on-dark text readable', (id) => {
+    expectPageText(PRESETS[id].light, `${id} light`)
+    expectPageText(PRESETS[id].dark, `${id} dark`)
   })
 
   it.each(PRESET_IDS)('%s success is green in light and dark', (id) => {
@@ -96,6 +128,21 @@ describe('resolveTheme', () => {
         })
         expectContrast(r.light, `${primary}/${bg} light`)
         expectContrast(r.dark, `${primary}/${bg} dark`)
+      }
+    }
+  })
+
+  it('custom primary stays readable as text on the page (yellow, very dark)', () => {
+    for (const primary of ['#ffd700', '#ffff00', '#ffffff', '#000011', '#000000', '#7f7f7f']) {
+      for (const bg of ['#ffffff', '#ffe4e4', '#222222', '#ffff00', '#000000']) {
+        const r = resolveTheme({
+          preset: 'custom',
+          custom: { primary, accent: '#101010', lightBackground: bg, darkBackground: bg },
+        })
+        expectContrast(r.light, `${primary}/${bg} light`)
+        expectContrast(r.dark, `${primary}/${bg} dark`)
+        expectPageText(r.light, `${primary}/${bg} light`)
+        expectPageText(r.dark, `${primary}/${bg} dark`)
       }
     }
   })
@@ -213,6 +260,8 @@ describe('buildThemePrompt', () => {
     expect(p).toContain('"dark"')
     expect(p).toContain('"name"')
     expect(p).toContain('4.5')
+    expect(p).toMatch(/primary on background/)
+    expect(p).toMatch(/primary on card/)
     expect(p).toContain('green and gold, calm')
     expect(p).toContain('Sargamela 2026')
     expect(buildThemePrompt({})).not.toContain('undefined')
@@ -328,5 +377,52 @@ describe('parsePastedTheme', () => {
     expect(THEME_OPTIONS.some((o) => o.value === 'pasted')).toBe(true)
     expect(resolveTheme({ preset: 'pasted', pasted: 'junk' }).id).toBe('classic')
     expect(resolveTheme({ preset: 'pasted' }).id).toBe('classic')
+  })
+
+  it('fixes a low-contrast pasted primary in both modes and reports it', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme({
+      name: 'y',
+      light: { background: '#ffffff', primary: '#ffd700' },
+      dark: { background: '#0b0714', primary: '#1a0f33' },
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expectContrast(r.theme.light, 'pasted light')
+    expectContrast(r.theme.dark, 'pasted dark')
+    expectPageText(r.theme.light, 'pasted light')
+    expectPageText(r.theme.dark, 'pasted dark')
+    expect(r.fixes.join(' ')).toMatch(/light primary/)
+    expect(r.fixes.join(' ')).toMatch(/dark primary/)
+  })
+
+  it('fixes pasted medals, accent-on-dark and clamps a red success to green', async () => {
+    const { parsePastedTheme } = await import('@/themes/pasted')
+    const r = parsePastedTheme({
+      name: 'z',
+      light: {
+        background: '#ffffff',
+        primary: '#6d28d9',
+        accent: '#1a1a80',
+        'accent-on-dark': '#1a1a80',
+        gold: '#665500',
+        silver: '#222222',
+        bronze: '#331a00',
+        success: '#dc2626',
+      },
+    })
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    for (const set of [r.theme.light, r.theme.dark]) {
+      expectPageText(set, 'pasted')
+      expectContrast(set, 'pasted')
+      const h = parseFloat(set.success.split(' ')[0]!)
+      expect(h).toBeGreaterThanOrEqual(100)
+      expect(h).toBeLessThanOrEqual(160)
+    }
+    const fixes = r.fixes.join(' ')
+    expect(fixes).toMatch(/gold/)
+    expect(fixes).toMatch(/success/)
+    expect(fixes).toMatch(/accent-on-dark/)
   })
 })

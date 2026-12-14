@@ -554,7 +554,7 @@ export const settingsFields: Field[] = [
                 admin: {
                   condition: (_, siblingData) => siblingData?.preset === 'pasted',
                   description:
-                    'Validated colours of the pasted theme. Use the helper above to change it.',
+                    'Validated colours of the pasted theme. Use the helper below to change it.',
                 },
               },
               {
